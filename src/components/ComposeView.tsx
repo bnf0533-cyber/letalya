@@ -10,8 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  formatModelDisplayName,
   MODE_LABELS,
-  MODEL_DISPLAY_NAMES,
   VIBE_OPTIONS,
   type FallbackReason,
   type MessageMode,
@@ -27,6 +27,7 @@ interface ComposeViewProps {
   source: MessageSource;
   modelUsed?: string;
   fallbackReason: FallbackReason;
+  errorDetail?: string;
   isGenerating: boolean;
   hasApiKey: boolean;
   copied: boolean;
@@ -62,14 +63,19 @@ function getSourceBadge(
     return { label: 'נערך ידנית', tone: 'text-[#E7A5AE] bg-[#9E2A3B]/20' };
   }
   if (source === 'ai') {
-    const modelLabel = (modelUsed && MODEL_DISPLAY_NAMES[modelUsed]) || 'Gemini AI';
-    return { label: modelLabel, tone: 'text-[#F0C8B8] bg-[#9E2A3B]/25' };
+    return {
+      label: formatModelDisplayName(modelUsed),
+      tone: 'text-[#F0C8B8] bg-[#9E2A3B]/25',
+    };
   }
   if (fallbackReason === 'quota') {
     return { label: 'מכסת AI מלאה • מאגר מקומי', tone: 'text-amber-300/90 bg-amber-500/10' };
   }
   if (fallbackReason === 'offline') {
     return { label: 'אופליין • מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
+  }
+  if (fallbackReason === 'error') {
+    return { label: 'שגיאת API • מאגר מקומי', tone: 'text-rose-300/90 bg-rose-500/15' };
   }
   return { label: 'מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
 }
@@ -82,6 +88,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   source,
   modelUsed,
   fallbackReason,
+  errorDetail,
   isGenerating,
   hasApiKey,
   copied,
@@ -278,6 +285,20 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Optional API Error Diagnostic */}
+        {errorDetail && !isGenerating && (
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-[11px] text-rose-200/90 flex items-center justify-between gap-2">
+            <span>{errorDetail}</span>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="shrink-0 underline text-rose-200 hover:text-white"
+            >
+              בדוק בהגדרות
+            </button>
+          </div>
+        )}
 
         {/* Message Body / Loading Skeleton */}
         {isGenerating ? (

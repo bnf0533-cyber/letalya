@@ -19,23 +19,28 @@ import {
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /**
- * Ordered from strongest flagship to highest-availability free-tier model.
- * - gemini-4-carbon & gemini-4-neon: Paid API tier flagship reasoning models
- * - gemini-4-hydrogen: Strongest Gemini 4 model available on both Free & Paid tiers
- * - gemini-3.8-flash: High-quota fallback model
+ * Broad static fallback list ordered from strongest flagship to universally-available free tier,
+ * used if listing models fails or as a secondary chain.
  */
-const MODEL_PRIORITY_CHAIN = [
+const STATIC_MODEL_FALLBACK = [
   'gemini-4-carbon',
   'gemini-4-neon',
   'gemini-4-hydrogen',
+  'gemini-3.1-pro-preview',
+  'gemini-3-pro-preview',
+  'gemini-2.5-pro',
   'gemini-3.8-flash',
-] as const;
+  'gemini-3.6-flash',
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+];
 
 const VIBE_PROMPT_MAP: Record<VibeType, string> = {
-  romantic: 'רומנטי, אינטימי, אמיתי ומחובר — אהבה שקטה וכנה בלי דרמה מוגזמת',
+  romantic: 'רומנטי, אינטימי, אמיתי ומחובר. אהבה שקטה וכנה בלי דרמה מוגזמת',
   playful: 'קליל, שנון, מצחיק בקטנה ומפלרטט בטבעיות כמו בזוגיות אמיתית',
   appreciation: 'הערכה אמיתית וכנה על מי שהיא ועל הדברים הקטנים והגדולים ביום-יום',
-  missing: 'געגוע פשוט ואמיתי — הרצון להיות איתה כבר ולהיפגש',
+  missing: 'געגוע פשוט ואמיתי. הרצון להיות איתה כבר ולהיפגש',
 };
 
 export interface GenerationResult {
@@ -43,6 +48,7 @@ export interface GenerationResult {
   source: MessageSource;
   modelUsed?: string;
   fallbackReason: FallbackReason;
+  errorDetail?: string;
   fromCache?: boolean;
 }
 
@@ -54,6 +60,13 @@ export interface GenerateOptions {
   recentHistory: SentMessage[];
   forceRegenerate?: boolean;
   excludeText?: string;
+}
+
+export interface ApiTestResult {
+  ok: boolean;
+  bestModel?: string;
+  availableModels: string[];
+  error?: string;
 }
 
 function buildCacheKey(
@@ -74,10 +87,6 @@ function buildCacheKey(
   ].join('|');
 }
 
-/**
- * Selects a curated Hebrew fallback message matching mode & vibe,
- * prioritizing items not recently sent and different from currently displayed text.
- */
 export function pickFallbackMessage(
   mode: MessageMode,
   vibe: VibeType,
@@ -107,6 +116,127 @@ export function pickFallbackMessage(
   return chosen ? chosen.text : 'טליה שלי, סתם רציתי להגיד לך שאני אוהב אותך המון ❤️';
 }
 
+function scoreModelStrength(id: string): number {
+  const name = id.toLowerCase();
+  // Exclude non-text / specialized models
+  if (
+    /embed|tts|image|imagen|veo|audio|live|transcribe|robotics|computer|aqa|bison|gecko|learnlm|decision|omni|gemma|vision|nano/i.test(
+      name
+    )
+  ) {
+    return -1;
+  }
+  if (!name.startsWith('gemini-')) return -1;
+
+  // Prefer flagship / Pro / newest generation
+  if (name.includes('gemini-4-carbon')) return 1000;
+  if (name.includes('gemini-4-neon')) return 950;
+  if (name.includes('gemini-4-argon')) return 920;
+  if (name.includes('gemini-4-hydrogen')) return 900;
+  if (name.includes('gemini-3.8-flash')) return 850;
+  if (name.includes('gemini-3.6-flash')) return 830;
+  if (name.includes('gemini-3.1-pro')) return 820;
+  if (name.includes('gemini-3-pro')) return 800;
+  if (name.includes('gemini-2.5-pro')) return 780;
+  if (name.includes('gemini-3.5-flash') && !name.includes('lite')) return 760;
+  if (name.includes('gemini-3-flash') && !name.includes('lite')) return 740;
+  if (name.includes('gemini-2.5-flash') && !name.includes('lite')) return 700;
+  if (name.includes('gemini-2.0-flash') && !name.includes('lite')) return 600;
+  if (name.includes('flash-lite')) return 400;
+  if (name.includes('pro')) return 650;
+  if (name.includes('flash')) return 500;
+  return 100;
+}
+
+/**
+ * Queries Google's free ListModels endpoint for this exact API key and ranks
+ * all available text-generation Gemini models from strongest to fastest.
+ */
+export async function discoverModelsForKey(apiKey: string): Promise<{
+  models: string[];
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${GEMINI_API_BASE}?key=${encodeURIComponent(apiKey)}`);
+    const data = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      return { models: [], error: msg };
+    }
+
+    const rawList: Array<{ name?: string; supportedGenerationMethods?: string[] }> =
+      Array.isArray(data?.models) ? data.models : [];
+
+    const ranked = rawList
+      .filter(
+        (m) =>
+          m.name &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent')
+      )
+      .map((m) => m.name!.replace(/^models\//, ''))
+      .map((id) => ({ id, score: scoreModelStrength(id) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.id);
+
+    // Deduplicate while keeping order
+    return { models: Array.from(new Set(ranked)) };
+  } catch (err) {
+    return {
+      models: [],
+      error: err instanceof Error ? err.message : 'שגיאת רשת בבדיקת המפתח',
+    };
+  }
+}
+
+export async function testApiKeyConnection(apiKey: string): Promise<ApiTestResult> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { ok: false, availableModels: [], error: 'לא הוזן מפתח API' };
+  }
+
+  const { models, error } = await discoverModelsForKey(cleanKey);
+  if (error || models.length === 0) {
+    return {
+      ok: false,
+      availableModels: [],
+      error: error || 'המפתח לא החזיר מודלים זמינים',
+    };
+  }
+
+  // Test the top candidate(s) with a tiny generation ping to confirm actual quota/access
+  for (const modelId of models.slice(0, 5)) {
+    const { text, status, errorMessage } = await callSingleModel(
+      modelId,
+      cleanKey,
+      'ענה במילה אחת בעברית.',
+      'אמור שלום',
+      'pulse'
+    );
+    if (text) {
+      saveDetectedModel(cleanKey, modelId);
+      return {
+        ok: true,
+        bestModel: modelId,
+        availableModels: models.slice(0, 6),
+      };
+    }
+    if (status === 401 || status === 400) {
+      if (errorMessage && /api key/i.test(errorMessage)) {
+        return { ok: false, availableModels: [], error: 'מפתח ה-API לא תקין' };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    availableModels: models.slice(0, 6),
+    error: 'המפתח תקין אבל כל המודלים החזירו שגיאת מכסה/הרשאה כרגע',
+  };
+}
+
 function buildSystemInstruction(writingStyle: string, personalContext: string): string {
   const rules = [
     'אתה כותב הודעות וואטסאפ ומכתבי אהבה קצרים מבעל ישראלי לאשתו, טליה.',
@@ -115,17 +245,17 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
     'כללי ברזל לאותנטיות:',
     '- עברית ישראלית מדוברת, טבעית, חמה וישירה בגובה העיניים. לא שפה מליצית או פואטית מדי.',
     '- אסור בהחלט להשתמש בקלישאות AI שחוקות כמו: "לעצור רגע בתוך כל הרעש", "מילים לא יכולות להסביר", "שילוב נדיר של...", "האור בחיי", "זכיתי בפיס", "לא מובן לי מאליו", "העוגן שלי", "כל פרק בחיים".',
-    '- אסור להשתמש במקף ארוך (—) ואסור להשתמש ברשימות סימטריות של שלושה תיאורים ("החיוך שלך, הצחוק שלך, המבט שלך").',
+    '- אסור בהחלט להשתמש במקף ארוך (—) או בקו מפריד מיותר, ואסור להשתמש ברשימות סימטריות של שלושה תיאורים ("החיוך שלך, הצחוק שלך, המבט שלך").',
     '- גוון בפתיחות ובסיומות: אל תפתח תמיד ב"טליה שלי," ואל תסיים תמיד ב"אוהב אותך המון". לפעמים תיכנס ישר למחשבה, לפעמים משפט קצר בסוף בלי חתימה רשמית.',
     '- התמקד בתחושה אמיתית, כנות שקטה ופרטים אנושיים קטנים במקום הצהרות ענקיות.',
-    '- אימוג׳ים: רק אם זה ממש טבעי ובמידה (מקסימום אחד, או בכלל בלי — במיוחד במכתב יומי).',
+    '- אימוג׳ים: רק אם זה ממש טבעי ובמידה (מקסימום אחד, או בכלל בלי, במיוחד במכתב יומי).',
     '- החזר אך ורק את גוף ההודעה המוכן לשליחה בוואטסאפ, ללא כותרות, מירכאות או הסברים.',
   ];
 
   if (writingStyle.trim()) {
     rules.push(
       '',
-      `סגנון הדיבור והכתיבה האישי של הבעל (חקה בדיוק את הטון, הכינויים, קצב המשפטים והשימוש באימוג׳ים):`,
+      'סגנון הדיבור והכתיבה האישי של הבעל (חקה בדיוק את הטון, הכינויים, קצב המשפטים והשימוש באימוג׳ים):',
       writingStyle.trim().slice(0, 320)
     );
   }
@@ -133,7 +263,7 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
   if (personalContext.trim()) {
     rules.push(
       '',
-      `פרטים אישיים על הזוגיות (שלב בעדינות ורק כשזה מרגיש טבעי, אל תדחף את כל הפרטים יחד):`,
+      'פרטים אישיים על הזוגיות (שלב בעדינות ורק כשזה מרגיש טבעי, אל תדחף את כל הפרטים יחד):',
       personalContext.trim().slice(0, 260)
     );
   }
@@ -149,8 +279,8 @@ function buildUserPrompt(
 ): string {
   const lengthRule =
     mode === 'letter'
-      ? 'מכתב יומי אמיתי וקרוב (2–3 פסקאות קצרות, בערך 100–140 מילים).'
-      : 'הודעת וואטסאפ קצרה וטבעית לאמצע היום (1–2 משפטים בלבד).';
+      ? 'מכתב יומי אמיתי וקרוב (2 עד 3 פסקאות קצרות, בערך 100 עד 140 מילים).'
+      : 'הודעת וואטסאפ קצרה וטבעית לאמצע היום (1 עד 2 משפטים בלבד).';
 
   const parts: string[] = [
     `סוג ההודעה: ${lengthRule}`,
@@ -173,32 +303,15 @@ function buildUserPrompt(
   return parts.join('\n');
 }
 
-function getCandidateModels(choice: GeminiModelChoice, apiKey: string): string[] {
-  if (choice !== 'auto') {
-    const idx = MODEL_PRIORITY_CHAIN.indexOf(choice);
-    if (idx === -1) return [choice, 'gemini-4-hydrogen', 'gemini-3.8-flash'];
-    return [...MODEL_PRIORITY_CHAIN.slice(idx)];
-  }
-
-  const detected = loadDetectedModel(apiKey);
-  if (detected) {
-    const idx = MODEL_PRIORITY_CHAIN.indexOf(detected as (typeof MODEL_PRIORITY_CHAIN)[number]);
-    if (idx !== -1) {
-      return [...MODEL_PRIORITY_CHAIN.slice(idx)];
-    }
-  }
-
-  return [...MODEL_PRIORITY_CHAIN];
-}
-
 async function callSingleModel(
   modelId: string,
   apiKey: string,
   systemInstruction: string,
   userPrompt: string,
   mode: MessageMode
-): Promise<{ text?: string; status: number }> {
-  const url = `${GEMINI_API_BASE}/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+): Promise<{ text?: string; status: number; errorMessage?: string }> {
+  const cleanModel = modelId.replace(/^models\//, '');
+  const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -215,23 +328,28 @@ async function callSingleModel(
         },
       ],
       generationConfig: {
-        // Generous ceiling because Gemini 4 & 3.8 include internal reasoning tokens
         maxOutputTokens: mode === 'letter' ? 2048 : 1024,
       },
     }),
   });
 
+  const data = await response.json().catch(() => null);
+
   if (!response.ok) {
-    return { status: response.status };
+    return {
+      status: response.status,
+      errorMessage: data?.error?.message || `HTTP ${response.status}`,
+    };
   }
 
-  const data = await response.json();
   const generatedText: string | undefined =
     data?.candidates?.[0]?.content?.parts
       ?.filter((p: { thought?: boolean; text?: string }) => !p.thought && typeof p.text === 'string')
       .map((p: { text?: string }) => p.text ?? '')
       .join('')
-      .trim();
+      .trim()
+      // Safety strip of any accidental em-dash
+      .replace(/\s*—\s*/g, ', ');
 
   return { text: generatedText, status: response.status };
 }
@@ -291,16 +409,45 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     }
   }
 
-  // 4. Call the strongest available Gemini model for this API key
+  // 4. Build candidate list dynamically from the user's real API key
+  let candidates: string[] = [];
+
+  if (modelChoice !== 'auto') {
+    candidates.push(modelChoice);
+  } else {
+    const cachedBest = loadDetectedModel(apiKey);
+    if (cachedBest) {
+      candidates.push(cachedBest);
+    }
+  }
+
+  // Discover live models enabled for this API key (zero quota cost)
+  if (candidates.length === 0 || modelChoice === 'auto') {
+    const { models: discovered, error: listError } = await discoverModelsForKey(apiKey);
+    if (discovered.length > 0) {
+      candidates = Array.from(new Set([...candidates, ...discovered]));
+    } else if (listError && /api key|invalid|permission/i.test(listError)) {
+      return {
+        text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
+        source: 'fallback',
+        fallbackReason: 'error',
+        errorDetail: 'מפתח ה-API לא תקין — בדוק אותו בהגדרות',
+      };
+    }
+  }
+
+  // Append broad static fallbacks just in case
+  candidates = Array.from(new Set([...candidates, ...STATIC_MODEL_FALLBACK]));
+
   const systemInstruction = buildSystemInstruction(writingStyle, settings.personalContext);
   const userPrompt = buildUserPrompt(mode, vibe, personalNote, recentHistory);
 
-  const candidates = getCandidateModels(modelChoice, apiKey);
   let sawQuotaLimit = false;
+  let lastError = '';
 
-  for (const modelId of candidates) {
+  for (const modelId of candidates.slice(0, 8)) {
     try {
-      const { text, status } = await callSingleModel(
+      const { text, status, errorMessage } = await callSingleModel(
         modelId,
         apiKey,
         systemInstruction,
@@ -321,19 +468,39 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         };
       }
 
+      if (errorMessage) {
+        lastError = errorMessage;
+      }
+
       if (status === 429) {
         sawQuotaLimit = true;
         continue;
       }
 
-      if (status === 400 || status === 403 || status === 404) {
-        continue;
+      if (status === 400 && errorMessage && /api key/i.test(errorMessage)) {
+        return {
+          text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
+          source: 'fallback',
+          fallbackReason: 'error',
+          errorDetail: 'מפתח ה-API לא תקין — בדוק שהעתקת אותו במלואו',
+        };
       }
 
       if (status === 401) {
-        break;
+        return {
+          text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
+          source: 'fallback',
+          fallbackReason: 'error',
+          errorDetail: 'מפתח ה-API נדחה (401)',
+        };
+      }
+
+      // 400 / 403 / 404 -> model not enabled on this key, try next strongest
+      if (status === 400 || status === 403 || status === 404) {
+        continue;
       }
     } catch {
+      lastError = 'שגיאת רשת בחיבור ל-Gemini';
       break;
     }
   }
@@ -342,5 +509,6 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
     source: 'fallback',
     fallbackReason: sawQuotaLimit ? 'quota' : 'error',
+    errorDetail: lastError || undefined,
   };
 }

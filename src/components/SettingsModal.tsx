@@ -13,8 +13,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { testApiKeyConnection, type ApiTestResult } from '../services/gemini';
 import { isValidWhatsAppPhone, normalizePhoneNumber } from '../services/whatsapp';
-import { MODEL_OPTIONS, type GeminiModelChoice, type UserSettings } from '../types';
+import {
+  formatModelDisplayName,
+  MODEL_OPTIONS,
+  type GeminiModelChoice,
+  type UserSettings,
+} from '../types';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -42,6 +48,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [writingStyle, setWritingStyle] = useState(settings.writingStyle ?? '');
   const [showKey, setShowKey] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const [testResult, setTestResult] = useState<ApiTestResult | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -51,8 +59,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setContext(settings.personalContext);
       setWritingStyle(settings.writingStyle ?? '');
       setConfirmClear(false);
+      setTestResult(null);
     }
   }, [isOpen, settings]);
+
+  const handleTestKey = async () => {
+    if (!apiKey.trim() || isTestingKey) return;
+    setIsTestingKey(true);
+    setTestResult(null);
+    const result = await testApiKeyConnection(apiKey.trim());
+    setTestResult(result);
+    setIsTestingKey(false);
+  };
 
   if (!isOpen) return null;
 
@@ -176,6 +194,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            {apiKey.trim() && (
+              <div className="flex flex-col gap-1.5">
+                <button
+                  id="test-api-key-btn"
+                  type="button"
+                  onClick={() => void handleTestKey()}
+                  disabled={isTestingKey}
+                  className="self-start inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] transition-colors disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#E7A5AE]" />
+                  <span>{isTestingKey ? 'בודק חיבור ומודלים...' : 'בדוק חיבור ומצא את המודל הכי חזק'}</span>
+                </button>
+                {testResult && (
+                  <div
+                    className={`rounded-xl px-3 py-2 text-xs leading-relaxed border ${
+                      testResult.ok
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                    }`}
+                  >
+                    {testResult.ok
+                      ? `מחובר בהצלחה! המודל הכי חזק שזמין למפתח שלך: ${formatModelDisplayName(testResult.bestModel)}`
+                      : `שגיאה בחיבור: ${testResult.error}`}
+                  </div>
+                )}
+              </div>
+            )}
             <p className="flex items-start gap-1.5 text-[11px] text-[#9A8F88] leading-relaxed">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400/80" />
               <span>

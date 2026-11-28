@@ -86,7 +86,8 @@ export function App() {
       targetVibe: VibeType,
       targetNote: string,
       forceRegenerate = false,
-      excludeText?: string
+      excludeText?: string,
+      overrideSettings?: UserSettings
     ) => {
       const requestId = ++generationIdRef.current;
       setIsGenerating(true);
@@ -95,13 +96,12 @@ export function App() {
         mode: targetMode,
         vibe: targetVibe,
         personalNote: targetNote,
-        settings,
+        settings: overrideSettings ?? settings,
         recentHistory: history,
         forceRegenerate,
         excludeText,
       });
 
-      // Ignore stale responses if user tapped another mode/vibe while loading
       if (requestId !== generationIdRef.current) return;
 
       setDraft((prev) => ({
@@ -113,6 +113,7 @@ export function App() {
         source: result.source,
         modelUsed: result.modelUsed,
         fallbackReason: result.fallbackReason,
+        errorDetail: result.errorDetail,
         updatedAt: Date.now(),
       }));
       setIsGenerating(false);
@@ -121,6 +122,8 @@ export function App() {
         showToast('מכסת Gemini זמנית מלאה • נטענה הודעה מהמאגר המקומי');
       } else if (result.fallbackReason === 'offline') {
         showToast('אין חיבור לרשת • נטענה הודעה מהמאגר המקומי');
+      } else if (result.errorDetail) {
+        showToast(result.errorDetail);
       }
     },
     [settings, history, showToast]
@@ -148,6 +151,7 @@ export function App() {
       text: nextText,
       source: 'edited',
       fallbackReason: null,
+      errorDetail: undefined,
       updatedAt: Date.now(),
     }));
   };
@@ -202,9 +206,25 @@ export function App() {
   };
 
   const handleSaveSettings = (nextSettings: UserSettings) => {
+    const apiChanged =
+      nextSettings.geminiApiKey !== settings.geminiApiKey ||
+      nextSettings.geminiModel !== settings.geminiModel;
+
     setSettings(nextSettings);
     saveSettings(nextSettings);
     showToast('ההגדרות נשמרו בהצלחה');
+
+    // Immediately generate a fresh AI message when user adds/updates API key or model
+    if (apiChanged && nextSettings.geminiApiKey.trim()) {
+      void runGeneration(
+        draft.mode,
+        draft.vibe,
+        draft.personalNote,
+        true,
+        draft.text,
+        nextSettings
+      );
+    }
   };
 
   const handleReuseMessage = (item: SentMessage) => {
@@ -300,6 +320,7 @@ export function App() {
             source={draft.source}
             modelUsed={draft.modelUsed}
             fallbackReason={draft.fallbackReason}
+            errorDetail={draft.errorDetail}
             isGenerating={isGenerating}
             hasApiKey={Boolean(settings.geminiApiKey.trim())}
             copied={copied}
