@@ -28,6 +28,7 @@ interface ComposeViewProps {
   modelUsed?: string;
   fallbackReason: FallbackReason;
   errorDetail?: string;
+  needsGeneration: boolean;
   isGenerating: boolean;
   hasApiKey: boolean;
   copied: boolean;
@@ -89,6 +90,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   modelUsed,
   fallbackReason,
   errorDetail,
+  needsGeneration,
   isGenerating,
   hasApiKey,
   copied,
@@ -346,10 +348,20 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           type="button"
           onClick={() => onGenerate(true)}
           disabled={isGenerating}
-          className="col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-3 bg-[#1A1E2A] hover:bg-[#222736] border border-white/[0.09] text-[#F5EFEA] text-sm font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-60"
+          className={`col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-3 text-sm font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-60 ${
+            needsGeneration
+              ? 'bg-[#8E2336] hover:bg-[#A82D42] text-[#F5EFEA] shadow-[0_8px_22px_-6px_rgba(142,35,54,0.85)] border border-[#C7475D]/50'
+              : 'bg-[#1A1E2A] hover:bg-[#222736] border border-white/[0.09] text-[#F5EFEA]'
+          }`}
         >
-          <RefreshCw className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
-          <span>נסח מחדש</span>
+          {needsGeneration && !isGenerating ? (
+            <Sparkles className="w-4 h-4 shrink-0" />
+          ) : (
+            <RefreshCw className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-spin' : ''}`} />
+          )}
+          <span>
+            {needsGeneration ? (mode === 'letter' ? 'כתוב מכתב' : 'כתוב הודעה') : 'נסח מחדש'}
+          </span>
         </button>
 
         <button

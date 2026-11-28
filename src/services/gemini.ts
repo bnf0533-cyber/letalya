@@ -155,6 +155,28 @@ function buildCacheKey(
   ].join('|');
 }
 
+/**
+ * Checks local cache synchronously without making any network/API call.
+ */
+export function lookupCachedMessage(
+  mode: MessageMode,
+  vibe: VibeType,
+  personalNote: string,
+  settings: UserSettings
+): { text: string; modelUsed?: string } | null {
+  const timeContext = getIsraelTimeContext();
+  const key = buildCacheKey(
+    settings.geminiModel ?? 'auto',
+    mode,
+    vibe,
+    personalNote,
+    settings.personalContext,
+    settings.writingStyle ?? '',
+    timeContext.bucket
+  );
+  return getCachedGeneration(key);
+}
+
 export function pickFallbackMessage(
   mode: MessageMode,
   vibe: VibeType,

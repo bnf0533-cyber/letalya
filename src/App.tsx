@@ -3,7 +3,7 @@ import { Clock, Feather, Heart, Settings } from 'lucide-react';
 import { ComposeView } from './components/ComposeView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsModal } from './components/SettingsModal';
-import { generateLoveMessage, pickFallbackMessage } from './services/gemini';
+import { generateLoveMessage, lookupCachedMessage, pickFallbackMessage } from './services/gemini';
 import {
   addSentMessage,
   clearGenerationCache,
@@ -58,6 +58,7 @@ export function App() {
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [isGenerating, setIsGenerating] = useState(false);
+  const [needsGeneration, setNeedsGeneration] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -116,6 +117,7 @@ export function App() {
         errorDetail: result.errorDetail,
         updatedAt: Date.now(),
       }));
+      setNeedsGeneration(false);
       setIsGenerating(false);
 
       if (result.fallbackReason === 'quota') {
@@ -129,20 +131,50 @@ export function App() {
     [settings, history, showToast]
   );
 
+  const applySelectionWithoutApiCall = (
+    nextMode: MessageMode,
+    nextVibe: VibeType,
+    nextNote: string
+  ) => {
+    const cached = lookupCachedMessage(nextMode, nextVibe, nextNote, settings);
+    if (cached) {
+      setDraft((prev) => ({
+        ...prev,
+        mode: nextMode,
+        vibe: nextVibe,
+        personalNote: nextNote,
+        text: cached.text,
+        source: 'ai',
+        modelUsed: cached.modelUsed,
+        fallbackReason: null,
+        errorDetail: undefined,
+        updatedAt: Date.now(),
+      }));
+      setNeedsGeneration(false);
+    } else {
+      setDraft((prev) => ({
+        ...prev,
+        mode: nextMode,
+        vibe: nextVibe,
+        personalNote: nextNote,
+        updatedAt: Date.now(),
+      }));
+      setNeedsGeneration(true);
+    }
+  };
+
   const handleModeChange = (nextMode: MessageMode) => {
     if (nextMode === draft.mode) return;
-    setDraft((prev) => ({ ...prev, mode: nextMode, updatedAt: Date.now() }));
-    void runGeneration(nextMode, draft.vibe, draft.personalNote, false, draft.text);
+    applySelectionWithoutApiCall(nextMode, draft.vibe, draft.personalNote);
   };
 
   const handleVibeChange = (nextVibe: VibeType) => {
     if (nextVibe === draft.vibe) return;
-    setDraft((prev) => ({ ...prev, vibe: nextVibe, updatedAt: Date.now() }));
-    void runGeneration(draft.mode, nextVibe, draft.personalNote, false, draft.text);
+    applySelectionWithoutApiCall(draft.mode, nextVibe, draft.personalNote);
   };
 
   const handlePersonalNoteChange = (nextNote: string) => {
-    setDraft((prev) => ({ ...prev, personalNote: nextNote, updatedAt: Date.now() }));
+    applySelectionWithoutApiCall(draft.mode, draft.vibe, nextNote);
   };
 
   const handleTextChange = (nextText: string) => {
@@ -154,6 +186,7 @@ export function App() {
       errorDetail: undefined,
       updatedAt: Date.now(),
     }));
+    setNeedsGeneration(false);
   };
 
   const handleRegenerate = (force = true) => {
@@ -321,6 +354,7 @@ export function App() {
             modelUsed={draft.modelUsed}
             fallbackReason={draft.fallbackReason}
             errorDetail={draft.errorDetail}
+            needsGeneration={needsGeneration}
             isGenerating={isGenerating}
             hasApiKey={Boolean(settings.geminiApiKey.trim())}
             copied={copied}
