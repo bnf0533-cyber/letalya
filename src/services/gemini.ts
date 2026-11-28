@@ -69,18 +69,86 @@ export interface ApiTestResult {
   error?: string;
 }
 
+function getIsraelTimeContext(): { label: string; bucket: string } {
+  const now = new Date();
+  const ilFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jerusalem',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const parts = ilFormatter.formatToParts(now);
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const timeStr = `${String(hour).padStart(2, '0')}:${minute}`;
+
+  const dayMap: Record<string, string> = {
+    Sun: 'יום ראשון',
+    Mon: 'יום שני',
+    Tue: 'יום שלישי',
+    Wed: 'יום רביעי',
+    Thu: 'יום חמישי',
+    Fri: 'יום שישי',
+    Sat: 'שבת',
+  };
+  const hebrewDay = dayMap[weekday] ?? '';
+
+  // Special awareness for Motzaei Shabbat & Erev Shabbat
+  if (weekday === 'Sat' && hour >= 17) {
+    return {
+      label: `מוצאי שבת, שעה ${timeStr} (תחילת שבוע חדש אחרי שבת)`,
+      bucket: `motzash`,
+    };
+  }
+  if (weekday === 'Fri' && hour >= 12) {
+    return {
+      label: `יום שישי אחר הצהריים / ערב שבת, שעה ${timeStr}`,
+      bucket: `erev-shabbat`,
+    };
+  }
+
+  let period = 'יום';
+  let bucket = 'day';
+  if (hour >= 5 && hour < 12) {
+    period = 'בוקר';
+    bucket = 'morning';
+  } else if (hour >= 12 && hour < 16) {
+    period = 'צהריים';
+    bucket = 'noon';
+  } else if (hour >= 16 && hour < 19) {
+    period = 'אחר הצהריים';
+    bucket = 'afternoon';
+  } else if (hour >= 19 && hour < 23) {
+    period = 'ערב';
+    bucket = 'evening';
+  } else {
+    period = 'לילה מאוחר';
+    bucket = 'night';
+  }
+
+  return {
+    label: `${hebrewDay}, ${period} (שעה ${timeStr} שעון ישראל)`,
+    bucket: `${weekday}-${bucket}`,
+  };
+}
+
 function buildCacheKey(
   model: GeminiModelChoice,
   mode: MessageMode,
   vibe: VibeType,
   note: string,
   context: string,
-  writingStyle: string
+  writingStyle: string,
+  timeBucket: string
 ): string {
   return [
     model,
     mode,
     vibe,
+    timeBucket,
     note.trim().toLowerCase(),
     context.trim().slice(0, 60).toLowerCase(),
     writingStyle.trim().slice(0, 60).toLowerCase(),
@@ -240,9 +308,16 @@ export async function testApiKeyConnection(apiKey: string): Promise<ApiTestResul
 function buildSystemInstruction(writingStyle: string, personalContext: string): string {
   const rules = [
     'אתה כותב הודעות וואטסאפ ומכתבי אהבה קצרים מבעל ישראלי לאשתו, טליה.',
-    'המטרה העליונה היא אותנטיות מוחלטת: שהטקסט יישמע 100% כמו גבר אמיתי שכתב מהלב בווטסאפ, ובשום אופן לא כמו AI, לא כמו ברכת יום הולדת מגוגל ולא כמו תרגום מאנגלית.',
+    'המטרה העליונה היא אותנטיות מוחלטת והתאמה מלאה למציאות: שהטקסט יישמע 100% כמו גבר אמיתי שכתב מהלב בווטסאפ, ובשום אופן לא כמו AI, לא כמו ברכת יום הולדת מגוגל ולא כמו תרגום מאנגלית.',
     '',
-    'כללי ברזל לאותנטיות:',
+    'כללי ברזל להקשר, זמן ואורח חיים (חובה להקפיד על כל סעיף):',
+    '- קרא בעיון את היום והשעה הנוכחיים בישראל שתקבל בהודעת המשתמש, והתאם את הטקסט בדיוק לזמן הזה.',
+    '- במוצאי שבת: כתוב ברוח של מוצאי שבת, שבוע טוב ותחילת שבוע חדש אחרי השבת. לעולם אל תכתוב במוצאי שבת או בלילה דברים כמו "יוצא מהעבודה", "באמצע היום", "נחכה לערב" או "המשך יום נעים".',
+    '- בערב או בלילה: אל תכתוב "יום עבודה" או "המשך יום מוצלח". בבוקר: כתוב ברוח של פתיחת יום.',
+    '- כבד באופן מוחלט את אורח החיים, הערכים והפרטים האישיים שמוזנים למטה (למשל אורח חיים חרדי / דתי / שומר שבת, שפה צנועה, חמה ומכבדת).',
+    '- לעולם אל תמציא תרחישים, מקומות או פעילויות שלא הוזכרו ועלולים לא להתאים למציאות או לאורח החיים (כמו "יוצא מהמשרד", "בית קפה", "סרט" וכו׳). אם אין פרט ספציפי, כתוב על הרגש האמיתי ועל הזוגיות בלי להמציא סיפורים.',
+    '',
+    'כללי ברזל לסגנון ואותנטיות:',
     '- עברית ישראלית מדוברת, טבעית, חמה וישירה בגובה העיניים. לא שפה מליצית או פואטית מדי.',
     '- אסור בהחלט להשתמש בקלישאות AI שחוקות כמו: "לעצור רגע בתוך כל הרעש", "מילים לא יכולות להסביר", "שילוב נדיר של...", "האור בחיי", "זכיתי בפיס", "לא מובן לי מאליו", "העוגן שלי", "כל פרק בחיים".',
     '- אסור בהחלט להשתמש במקף ארוך (—) או בקו מפריד מיותר, ואסור להשתמש ברשימות סימטריות של שלושה תיאורים ("החיוך שלך, הצחוק שלך, המבט שלך").',
@@ -252,19 +327,19 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
     '- החזר אך ורק את גוף ההודעה המוכן לשליחה בוואטסאפ, ללא כותרות, מירכאות או הסברים.',
   ];
 
+  if (personalContext.trim()) {
+    rules.push(
+      '',
+      'פרטים אישיים, אורח חיים והקשר אמיתי על הבעל והזוגיות (קרא היטב ופעל לפיהם כבסיס לכל הודעה):',
+      personalContext.trim().slice(0, 320)
+    );
+  }
+
   if (writingStyle.trim()) {
     rules.push(
       '',
       'סגנון הדיבור והכתיבה האישי של הבעל (חקה בדיוק את הטון, הכינויים, קצב המשפטים והשימוש באימוג׳ים):',
       writingStyle.trim().slice(0, 320)
-    );
-  }
-
-  if (personalContext.trim()) {
-    rules.push(
-      '',
-      'פרטים אישיים על הזוגיות (שלב בעדינות ורק כשזה מרגיש טבעי, אל תדחף את כל הפרטים יחד):',
-      personalContext.trim().slice(0, 260)
     );
   }
 
@@ -275,20 +350,22 @@ function buildUserPrompt(
   mode: MessageMode,
   vibe: VibeType,
   personalNote: string,
-  recentHistory: SentMessage[]
+  recentHistory: SentMessage[],
+  timeLabel: string
 ): string {
   const lengthRule =
     mode === 'letter'
       ? 'מכתב יומי אמיתי וקרוב (2 עד 3 פסקאות קצרות, בערך 100 עד 140 מילים).'
-      : 'הודעת וואטסאפ קצרה וטבעית לאמצע היום (1 עד 2 משפטים בלבד).';
+      : 'הודעת וואטסאפ קצרה וטבעית (1 עד 2 משפטים בלבד).';
 
   const parts: string[] = [
+    `הזמן והיום עכשיו: ${timeLabel}.`,
     `סוג ההודעה: ${lengthRule}`,
     `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
   ];
 
   if (personalNote.trim()) {
-    parts.push(`הקשר ספציפי להיום לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
+    parts.push(`הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
   }
 
   const recentOpenings = recentHistory
@@ -387,6 +464,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     };
   }
 
+  const timeContext = getIsraelTimeContext();
+
   // 3. Local cache hit (skipped when user explicitly clicks Regenerate)
   const cacheKey = buildCacheKey(
     modelChoice,
@@ -394,7 +473,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     vibe,
     personalNote,
     settings.personalContext,
-    writingStyle
+    writingStyle,
+    timeContext.bucket
   );
   if (!forceRegenerate) {
     const cached = getCachedGeneration(cacheKey);
@@ -440,7 +520,13 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
   candidates = Array.from(new Set([...candidates, ...STATIC_MODEL_FALLBACK]));
 
   const systemInstruction = buildSystemInstruction(writingStyle, settings.personalContext);
-  const userPrompt = buildUserPrompt(mode, vibe, personalNote, recentHistory);
+  const userPrompt = buildUserPrompt(
+    mode,
+    vibe,
+    personalNote,
+    recentHistory,
+    timeContext.label
+  );
 
   let sawQuotaLimit = false;
   let lastError = '';
