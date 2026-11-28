@@ -1,0 +1,128 @@
+export type MessageMode = 'letter' | 'pulse';
+
+export type VibeType = 'romantic' | 'playful' | 'appreciation' | 'missing';
+
+export type MessageSource = 'ai' | 'fallback' | 'edited';
+
+export type GeminiModelChoice =
+  | 'auto'
+  | 'gemini-4-carbon'
+  | 'gemini-4-neon'
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.8-flash';
+
+export type FallbackReason =
+  | 'no-key'
+  | 'offline'
+  | 'quota'
+  | 'error'
+  | null;
+
+export interface SentMessage {
+  id: string;
+  text: string;
+  mode: MessageMode;
+  vibe: VibeType;
+  timestamp: number;
+  source: MessageSource;
+  modelUsed?: string;
+  personalNote?: string;
+}
+
+export interface UserSettings {
+  geminiApiKey: string;
+  geminiModel: GeminiModelChoice;
+  talyaPhone: string;
+  personalContext: string;
+  writingStyle: string;
+}
+
+export interface DraftState {
+  mode: MessageMode;
+  vibe: VibeType;
+  personalNote: string;
+  text: string;
+  source: MessageSource;
+  modelUsed?: string;
+  fallbackReason: FallbackReason;
+  updatedAt: number;
+}
+
+export interface FallbackItem {
+  id: string;
+  mode: MessageMode;
+  vibe: VibeType;
+  text: string;
+}
+
+export interface VibeOption {
+  id: VibeType;
+  label: string;
+  shortLabel: string;
+  emoji: string;
+}
+
+export interface ModelOption {
+  id: GeminiModelChoice;
+  label: string;
+  description: string;
+  tier: string;
+}
+
+export const MODEL_OPTIONS: ModelOption[] = [
+  {
+    id: 'auto',
+    label: 'אוטומטי — הכי חזק שזמין למפתח',
+    description: 'מזהה אוטומטית את המודל החזק ביותר שהמפתח שלך תומך בו (Carbon ← Neon ← Hydrogen)',
+    tier: 'מומלץ',
+  },
+  {
+    id: 'gemini-4-carbon',
+    label: 'Gemini 4 Carbon',
+    description: 'המודל החזק והעמוק ביותר של גוגל',
+    tier: 'API בתשלום',
+  },
+  {
+    id: 'gemini-4-neon',
+    label: 'Gemini 4 Neon',
+    description: 'חזק מאוד ומהיר במיוחד לכתיבה איכותית',
+    tier: 'API בתשלום',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    description: 'המודל החזק ביותר שזמין גם במסלול החינמי',
+    tier: 'חינמי + בתשלום',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    description: 'מהיר וחסכוני עם מכסה נדיבה',
+    tier: 'חינמי + בתשלום',
+  },
+];
+
+export const MODEL_DISPLAY_NAMES: Record<string, string> = {
+  'gemini-4-carbon': 'Gemini 4 Carbon',
+  'gemini-4-neon': 'Gemini 4 Neon',
+  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
+};
+
+export const VIBE_OPTIONS: VibeOption[] = [
+  { id: 'romantic', label: 'רומנטי', shortLabel: 'רומנטי', emoji: '🍷' },
+  { id: 'playful', label: 'מצחיק / קליל', shortLabel: 'קליל', emoji: '✨' },
+  { id: 'appreciation', label: 'הערכה על היומיום', shortLabel: 'הערכה', emoji: '🌿' },
+  { id: 'missing', label: 'געגוע', shortLabel: 'געגוע', emoji: '🌙' },
+];
+
+export const MODE_LABELS: Record<MessageMode, { title: string; subtitle: string }> = {
+  letter: {
+    title: 'מכתב יומי',
+    subtitle: '100–150 מילים • מרגש ואישי',
+  },
+  pulse: {
+    title: 'הודעה קצרה',
+    subtitle: '1–2 משפטים • מתוק וקליל',
+  },
+};

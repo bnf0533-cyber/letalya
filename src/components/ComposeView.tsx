@@ -1,0 +1,353 @@
+import React, { useEffect, useRef } from 'react';
+import {
+  Check,
+  Copy,
+  Edit3,
+  Heart,
+  RefreshCw,
+  Sparkles,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {
+  MODE_LABELS,
+  MODEL_DISPLAY_NAMES,
+  VIBE_OPTIONS,
+  type FallbackReason,
+  type MessageMode,
+  type MessageSource,
+  type VibeType,
+} from '../types';
+
+interface ComposeViewProps {
+  mode: MessageMode;
+  vibe: VibeType;
+  personalNote: string;
+  text: string;
+  source: MessageSource;
+  modelUsed?: string;
+  fallbackReason: FallbackReason;
+  isGenerating: boolean;
+  hasApiKey: boolean;
+  copied: boolean;
+  onModeChange: (mode: MessageMode) => void;
+  onVibeChange: (vibe: VibeType) => void;
+  onPersonalNoteChange: (note: string) => void;
+  onTextChange: (text: string) => void;
+  onGenerate: (forceRegenerate?: boolean) => void;
+  onSendWhatsApp: () => void;
+  onCopy: () => void;
+  onOpenSettings: () => void;
+}
+
+const QUICK_NOTES = [
+  'היה לה יום עמוס',
+  'סתם באמצע היום',
+  'אחרי ערב כיפי יחד',
+  'מחר יום חשוב לה',
+];
+
+function countWords(str: string): number {
+  const trimmed = str.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function getSourceBadge(
+  source: MessageSource,
+  fallbackReason: FallbackReason,
+  modelUsed?: string
+) {
+  if (source === 'edited') {
+    return { label: 'נערך ידנית', tone: 'text-[#E7A5AE] bg-[#9E2A3B]/20' };
+  }
+  if (source === 'ai') {
+    const modelLabel = (modelUsed && MODEL_DISPLAY_NAMES[modelUsed]) || 'Gemini AI';
+    return { label: modelLabel, tone: 'text-[#F0C8B8] bg-[#9E2A3B]/25' };
+  }
+  if (fallbackReason === 'quota') {
+    return { label: 'מכסת AI מלאה • מאגר מקומי', tone: 'text-amber-300/90 bg-amber-500/10' };
+  }
+  if (fallbackReason === 'offline') {
+    return { label: 'אופליין • מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
+  }
+  return { label: 'מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
+}
+
+export const ComposeView: React.FC<ComposeViewProps> = ({
+  mode,
+  vibe,
+  personalNote,
+  text,
+  source,
+  modelUsed,
+  fallbackReason,
+  isGenerating,
+  hasApiKey,
+  copied,
+  onModeChange,
+  onVibeChange,
+  onPersonalNoteChange,
+  onTextChange,
+  onGenerate,
+  onSendWhatsApp,
+  onCopy,
+  onOpenSettings,
+}) => {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-resize inline editor cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const minHeight = mode === 'letter' ? 210 : 96;
+    el.style.height = `${Math.max(el.scrollHeight, minHeight)}px`;
+  }, [text, mode]);
+
+  const words = countWords(text);
+  const badge = getSourceBadge(source, fallbackReason, modelUsed);
+
+  return (
+    <div className="flex flex-col gap-4 pb-6 animate-fade-up">
+      {/* Mode Segmented Control */}
+      <div
+        role="tablist"
+        aria-label="סוג הודעה"
+        className="glass-card rounded-2xl p-1.5 grid grid-cols-2 gap-1.5"
+      >
+        {(['letter', 'pulse'] as MessageMode[]).map((itemMode) => {
+          const active = mode === itemMode;
+          return (
+            <button
+              key={itemMode}
+              id={`mode-tab-${itemMode}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onModeChange(itemMode)}
+              className={`relative rounded-xl px-3 py-2.5 text-center transition-all duration-200 active:scale-[0.98] ${
+                active
+                  ? 'bg-[#8E2336] text-[#F5EFEA] shadow-[0_6px_18px_-6px_rgba(142,35,54,0.8)]'
+                  : 'text-[#BEB3AB] hover:text-[#F5EFEA] hover:bg-white/[0.03]'
+              }`}
+            >
+              <div className="text-[15px] font-semibold leading-tight">
+                {MODE_LABELS[itemMode].title}
+              </div>
+              <div
+                className={`text-[11px] mt-0.5 leading-tight ${
+                  active ? 'text-[#F5EFEA]/80' : 'text-[#7F7670]'
+                }`}
+              >
+                {MODE_LABELS[itemMode].subtitle}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Vibe / Context Selector */}
+      <section aria-label="אווירת ההודעה" className="flex flex-col gap-2">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-medium text-[#BEB3AB]">אווירה וסגנון</span>
+          {!hasApiKey && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="text-[11px] text-[#E7A5AE] hover:text-[#F5EFEA] transition-colors"
+            >
+              חבר Gemini AI בהגדרות ←
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {VIBE_OPTIONS.map((opt) => {
+            const active = vibe === opt.id;
+            return (
+              <button
+                key={opt.id}
+                id={`vibe-btn-${opt.id}`}
+                type="button"
+                onClick={() => onVibeChange(opt.id)}
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] border ${
+                  active
+                    ? 'bg-[#9E2A3B]/25 border-[#C7475D]/50 text-[#F5EFEA] shadow-sm'
+                    : 'bg-[#171B25]/70 border-white/[0.06] text-[#BEB3AB] hover:border-white/15 hover:text-[#F5EFEA]'
+                }`}
+              >
+                <span aria-hidden="true" className="text-base leading-none">
+                  {opt.emoji}
+                </span>
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Optional Personal Note Input */}
+      <section aria-label="הקשר אישי להיום" className="flex flex-col gap-2">
+        <div className="relative">
+          <input
+            id="personal-note-input"
+            type="text"
+            value={personalNote}
+            onChange={(e) => onPersonalNoteChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onGenerate(true);
+              }
+            }}
+            placeholder='הערה אישית לשילוב (אופציונלי, למשל: "היה לה יום עמוס")'
+            maxLength={120}
+            className="w-full rounded-xl bg-[#151821]/85 border border-white/[0.08] px-3.5 py-2.5 pl-9 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors"
+          />
+          {personalNote && (
+            <button
+              type="button"
+              aria-label="נקה הערה אישית"
+              onClick={() => onPersonalNoteChange('')}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA] transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {QUICK_NOTES.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => onPersonalNoteChange(personalNote === chip ? '' : chip)}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-all active:scale-95 border ${
+                personalNote === chip
+                  ? 'bg-[#9E2A3B]/30 border-[#C7475D]/50 text-[#F5EFEA]'
+                  : 'bg-white/[0.03] border-white/[0.06] text-[#9A8F88] hover:text-[#F5EFEA]'
+              }`}
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Main Message Card (Editable Inline) */}
+      <section aria-label="תוכן ההודעה" className="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+        {/* Card Header Bar */}
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate ${badge.tone}`}
+            >
+              {fallbackReason === 'offline' ? (
+                <WifiOff className="w-3 h-3 shrink-0" />
+              ) : source === 'ai' ? (
+                <Sparkles className="w-3 h-3 shrink-0" />
+              ) : (
+                <Heart className="w-3 h-3 shrink-0" />
+              )}
+              <span>{badge.label}</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="text-[11px] text-[#7F7670] tabular-nums">
+              {words} {words === 1 ? 'מילה' : 'מילים'}
+            </span>
+            <button
+              id="copy-message-btn"
+              type="button"
+              onClick={onCopy}
+              disabled={!text.trim() || isGenerating}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#BEB3AB] hover:text-[#F5EFEA] hover:bg-white/[0.06] transition-all active:scale-95 disabled:opacity-40"
+              title="העתק טקסט"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-400">הועתק</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>העתק</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Message Body / Loading Skeleton */}
+        {isGenerating ? (
+          <div className="py-3 flex flex-col gap-3" aria-live="polite" aria-busy="true">
+            <div className="h-4 w-28 rounded-full shimmer-bar" />
+            <div className="h-4 w-full rounded-full shimmer-bar" />
+            <div className="h-4 w-[92%] rounded-full shimmer-bar" />
+            {mode === 'letter' && (
+              <>
+                <div className="h-4 w-[84%] rounded-full shimmer-bar" />
+                <div className="h-2" />
+                <div className="h-4 w-full rounded-full shimmer-bar" />
+                <div className="h-4 w-[88%] rounded-full shimmer-bar" />
+                <div className="h-4 w-[65%] rounded-full shimmer-bar" />
+              </>
+            )}
+            <p className="text-xs text-[#9A8F88] pt-1">כותב משהו מיוחד לטליה...</p>
+          </div>
+        ) : (
+          <div className="relative">
+            <textarea
+              id="message-editor"
+              ref={textareaRef}
+              value={text}
+              onChange={(e) => onTextChange(e.target.value)}
+              placeholder="לחץ על 'נסח מחדש' כדי ליצור הודעה לטליה, או כתוב כאן ישירות..."
+              className={`w-full resize-none bg-transparent text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none leading-relaxed ${
+                mode === 'letter'
+                  ? 'font-editorial text-[19px] leading-[1.72]'
+                  : 'text-[17px] leading-[1.65]'
+              }`}
+            />
+            <div className="flex items-center justify-end gap-1 pt-1 text-[11px] text-[#7F7670]">
+              <Edit3 className="w-3 h-3" />
+              <span>ניתן לערוך את הטקסט ישירות לפני השליחה</span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Primary Thumb-Zone Action Bar */}
+      <div className="grid grid-cols-5 gap-2.5 pt-1">
+        <button
+          id="regenerate-btn"
+          type="button"
+          onClick={() => onGenerate(true)}
+          disabled={isGenerating}
+          className="col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-3 bg-[#1A1E2A] hover:bg-[#222736] border border-white/[0.09] text-[#F5EFEA] text-sm font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-60"
+        >
+          <RefreshCw className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
+          <span>נסח מחדש</span>
+        </button>
+
+        <button
+          id="send-whatsapp-btn"
+          type="button"
+          onClick={onSendWhatsApp}
+          disabled={isGenerating || !text.trim()}
+          className="col-span-3 flex items-center justify-center gap-2.5 rounded-2xl py-3.5 px-4 bg-[#1E8E5A] hover:bg-[#22A065] text-white text-[15px] font-semibold shadow-[0_10px_24px_-8px_rgba(30,142,90,0.65)] transition-all duration-150 active:scale-[0.97] disabled:opacity-45"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5 fill-current shrink-0"
+            aria-hidden="true"
+          >
+            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.391c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.828 14.078c-.25.703-1.438 1.344-2 1.422-.516.078-1.188.109-1.922-.125-.453-.141-1.031-.344-1.766-.656-3.109-1.344-5.141-4.5-5.297-4.703-.156-.203-1.266-1.688-1.266-3.219 0-1.531.797-2.281 1.078-2.594.281-.312.625-.391.828-.391.203 0 .422.016.609.016.188 0 .453-.078.703.531.266.625.891 2.172.969 2.328.078.156.125.344.031.547-.094.203-.156.344-.312.516-.156.172-.328.391-.469.531-.156.156-.328.328-.141.641.188.312.828 1.359 1.781 2.203 1.219 1.094 2.25 1.438 2.562 1.594.312.156.5.125.688-.078.188-.203.781-.922.984-1.234.203-.312.422-.266.703-.156.281.109 1.797.844 2.109 1 .312.156.516.234.594.359.078.125.078.734-.172 1.438z" />
+          </svg>
+          <span>שלח בוואטסאפ</span>
+        </button>
+      </div>
+    </div>
+  );
+};

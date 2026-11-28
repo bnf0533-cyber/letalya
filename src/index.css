@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-base: #0d0f14;
+    --bg-elevated: #151821;
+    --surface-glass: rgba(25, 29, 39, 0.72);
+    --surface-glass-strong: rgba(28, 32, 43, 0.88);
+    --border-subtle: rgba(245, 239, 234, 0.08);
+    --border-hover: rgba(245, 239, 234, 0.16);
+
+    --burgundy-900: #4a1520;
+    --burgundy-700: #7f1f31;
+    --burgundy-500: #a82d42;
+    --burgundy-400: #c7475d;
+    --rose-soft: #e7a5ae;
+
+    --text-primary: #f5efea;
+    --text-secondary: #beb3ab;
+    --text-muted: #7f7670;
+
+    --whatsapp-bg: #1e8e5a;
+    --whatsapp-bg-hover: #22a065;
+  }
+
+  html {
+    font-family: 'Heebo', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-base);
+    background-image:
+      radial-gradient(ellipse 85% 45% at 50% -10%, rgba(158, 42, 59, 0.24) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 35% at 85% 100%, rgba(127, 31, 49, 0.14) 0%, transparent 65%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: 'Frank Ruhl Libre', Georgia, serif;
+}
+
+.glass-card {
+  background: var(--surface-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 12px 32px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.glass-nav {
+  background: rgba(15, 18, 25, 0.84);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-top: 1px solid rgba(245, 239, 234, 0.08);
+}
+
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 14px);
+}
+
+/* Shimmer loading animation */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(245, 239, 234, 0.04) 25%,
+    rgba(231, 165, 174, 0.12) 50%,
+    rgba(245, 239, 234, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite ease-in-out;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slideUpSheet {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet {
+  animation: slideUpSheet 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Hide scrollbars cleanly on horizontal chip rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
