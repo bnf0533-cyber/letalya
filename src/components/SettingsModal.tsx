@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { testApiKeyConnection, type ApiTestResult } from '../services/gemini';
+import { loadDetectedModel } from '../services/storage';
 import { isValidWhatsAppPhone, normalizePhoneNumber } from '../services/whatsapp';
 import {
   formatModelDisplayName,
@@ -196,16 +197,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             {apiKey.trim() && (
               <div className="flex flex-col gap-1.5">
-                <button
-                  id="test-api-key-btn"
-                  type="button"
-                  onClick={() => void handleTestKey()}
-                  disabled={isTestingKey}
-                  className="self-start inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] transition-colors disabled:opacity-50"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[#E7A5AE]" />
-                  <span>{isTestingKey ? 'בודק חיבור ומודלים...' : 'בדוק חיבור ומצא את המודל הכי חזק'}</span>
-                </button>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <button
+                    id="test-api-key-btn"
+                    type="button"
+                    onClick={() => void handleTestKey()}
+                    disabled={isTestingKey}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] transition-colors disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#E7A5AE]" />
+                    <span>
+                      {isTestingKey ? 'בודק חיבור ומודלים...' : 'בדוק איזה מודל הכי חזק נבחר'}
+                    </span>
+                  </button>
+                  {!testResult && loadDetectedModel(apiKey.trim()) && (
+                    <span className="text-[11px] text-emerald-300/90">
+                      נבחר: {formatModelDisplayName(loadDetectedModel(apiKey.trim()) || undefined)}
+                    </span>
+                  )}
+                </div>
                 {testResult && (
                   <div
                     className={`rounded-xl px-3 py-2 text-xs leading-relaxed border ${
@@ -215,7 +225,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     {testResult.ok
-                      ? `מחובר בהצלחה! המודל הכי חזק שזמין למפתח שלך: ${formatModelDisplayName(testResult.bestModel)}`
+                      ? `מחובר בהצלחה! המודל הכי חזק שנבחר עבור המפתח שלך: ${formatModelDisplayName(testResult.bestModel)}`
                       : `שגיאה בחיבור: ${testResult.error}`}
                   </div>
                 )}

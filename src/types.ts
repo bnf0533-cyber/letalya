@@ -6,12 +6,10 @@ export type MessageSource = 'ai' | 'fallback' | 'edited';
 
 export type GeminiModelChoice =
   | 'auto'
-  | 'gemini-2.5-pro'
-  | 'gemini-2.5-flash'
-  | 'gemini-3.1-pro-preview'
-  | 'gemini-3-flash-preview'
   | 'gemini-4-carbon'
-  | 'gemini-4-hydrogen';
+  | 'gemini-4-neon'
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.8-flash';
 
 export type FallbackReason =
   | 'no-key'
@@ -76,32 +74,32 @@ export const MODEL_OPTIONS: ModelOption[] = [
   {
     id: 'auto',
     label: 'אוטומטי — הכי חזק שזמין למפתח שלך',
-    description: 'סורק את המפתח שלך מול גוגל ובוחר אוטומטית את המודל החזק ביותר שפעיל אצלך',
+    description: 'סורק אוטומטית את המפתח מול גוגל ובוחר את המודל החזק ביותר שפתוח אצלך',
     tier: 'מומלץ',
   },
   {
-    id: 'gemini-3.1-pro-preview',
-    label: 'Gemini 3.1 Pro',
-    description: 'מודל פרו מתקדם לכתיבה עמוקה ואותנטית',
-    tier: 'Pro',
+    id: 'gemini-4-carbon',
+    label: 'Gemini 4 Carbon',
+    description: 'המודל החזק והעמוק ביותר של גוגל',
+    tier: 'API בתשלום',
   },
   {
-    id: 'gemini-2.5-pro',
-    label: 'Gemini 2.5 Pro',
-    description: 'מודל פרו איכותי מאוד בעברית',
-    tier: 'Pro',
+    id: 'gemini-4-neon',
+    label: 'Gemini 4 Neon',
+    description: 'חזק מאוד ומהיר במיוחד לכתיבה איכותית',
+    tier: 'API בתשלום',
   },
   {
-    id: 'gemini-3-flash-preview',
-    label: 'Gemini 3 Flash',
-    description: 'מהיר וחזק עם מכסה נדיבה',
-    tier: 'Flash',
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    description: 'מודל Gemini 4 החזק ביותר שזמין גם בחינמי',
+    tier: 'חינמי + בתשלום',
   },
   {
-    id: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
-    description: 'מהיר, יציב וזמין בכל מפתח חינמי',
-    tier: 'חינמי',
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    description: 'מהיר וחסכוני עם מכסה נדיבה',
+    tier: 'חינמי + בתשלום',
   },
 ];
 
