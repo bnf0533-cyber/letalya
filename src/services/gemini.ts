@@ -1,13 +1,14 @@
 import fallbackBank from '../data/fallbackMessages.json';
-import type {
-  FallbackItem,
-  FallbackReason,
-  GeminiModelChoice,
-  MessageMode,
-  MessageSource,
-  SentMessage,
-  UserSettings,
-  VibeType,
+import {
+  formatModelDisplayName,
+  type FallbackItem,
+  type FallbackReason,
+  type GeminiModelChoice,
+  type MessageMode,
+  type MessageSource,
+  type SentMessage,
+  type UserSettings,
+  type VibeType,
 } from '../types';
 import {
   getCachedGeneration,
@@ -73,6 +74,28 @@ export interface GenerateOptions {
   recentHistory: SentMessage[];
   forceRegenerate?: boolean;
   excludeText?: string;
+  onProgress?: (statusText: string, modelLabel?: string) => void;
+}
+
+/**
+ * Synchronously predicts which provider/model is lined up first for the next generation,
+ * so the user knows before even tapping "כתוב".
+ */
+export function getExpectedNextModelLabel(settings: UserSettings): string {
+  const geminiKey = settings.geminiApiKey.trim();
+  const openRouterKey = (settings.openRouterApiKey ?? '').trim();
+  const groqKey = (settings.groqApiKey ?? '').trim();
+
+  if (geminiKey) {
+    if (settings.geminiModel && settings.geminiModel !== 'auto') {
+      return formatModelDisplayName(settings.geminiModel);
+    }
+    const detected = loadDetectedModel(geminiKey);
+    return detected ? formatModelDisplayName(detected) : 'Gemini AI';
+  }
+  if (openRouterKey) return 'OpenRouter (DeepSeek/Qwen)';
+  if (groqKey) return 'Groq • Llama 3.3 70B';
+  return 'מאגר מקומי';
 }
 
 export interface ApiTestResult {
@@ -709,6 +732,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     recentHistory,
     forceRegenerate = false,
     excludeText,
+    onProgress,
   } = options;
 
   const geminiKey = settings.geminiApiKey.trim();
@@ -784,6 +808,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     }
 
     if (candidates.length === 0 || modelChoice === 'auto') {
+      onProgress?.('בודק מודלים זמינים ב-Gemini...', 'Gemini');
       const { models: discovered } = await discoverModelsForKey(geminiKey);
       if (discovered.length > 0) {
         candidates = Array.from(new Set([...candidates, ...discovered]));
@@ -792,12 +817,13 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
     candidates = Array.from(new Set([...candidates, ...STATIC_GEMINI_STRONG]));
 
-    // If user also has OpenRouter or Groq, skip weak Flash-Lite / 2.0 models and jump straight to stronger providers!
     if (hasSecondaryProviders) {
       candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
     }
 
     for (const modelId of candidates.slice(0, hasSecondaryProviders ? 4 : 7)) {
+      const label = formatModelDisplayName(modelId);
+      onProgress?.(`כותב עם ${label}...`, label);
       try {
         const { text, status, errorMessage } = await callSingleGeminiModel(
           modelId,
@@ -830,8 +856,12 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
   // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Qwen, Llama, Mistral) ----
   if (openRouterKey) {
+    onProgress?.('עובר ל-OpenRouter...', 'OpenRouter');
     const orModels = await discoverOpenRouterFreeModels(openRouterKey);
     for (const modelId of orModels.slice(0, 4)) {
+      const tagged = `openrouter:${modelId}`;
+      const label = formatModelDisplayName(tagged);
+      onProgress?.(`כותב עם ${label}...`, label);
       try {
         const { text, status, errorMessage } = await callOpenRouterModel(
           modelId,
@@ -842,7 +872,6 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         );
 
         if (text) {
-          const tagged = `openrouter:${modelId}`;
           setCachedGeneration(cacheKey, text, tagged);
           return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
         }
@@ -862,10 +891,14 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     }
   }
 
-  // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Kimi K2, Qwen, Llama 70B) ----
+  // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Llama 70B, Llama 4 Maverick, Kimi K2) ----
   if (groqKey) {
+    onProgress?.('עובר ל-Groq...', 'Groq');
     const groqModels = await discoverGroqModels(groqKey);
     for (const modelId of groqModels.slice(0, 4)) {
+      const tagged = `groq:${modelId}`;
+      const label = formatModelDisplayName(tagged);
+      onProgress?.(`כותב עם ${label}...`, label);
       try {
         const { text, status, errorMessage } = await callGroqModel(
           modelId,
@@ -876,7 +909,6 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         );
 
         if (text) {
-          const tagged = `groq:${modelId}`;
           setCachedGeneration(cacheKey, text, tagged);
           return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
         }

@@ -4,7 +4,12 @@ import { ComposeView } from './components/ComposeView';
 import { HistoryView } from './components/HistoryView';
 import { LinesBankView } from './components/LinesBankView';
 import { SettingsModal } from './components/SettingsModal';
-import { generateLoveMessage, lookupCachedMessage, pickFallbackMessage } from './services/gemini';
+import {
+  generateLoveMessage,
+  getExpectedNextModelLabel,
+  lookupCachedMessage,
+  pickFallbackMessage,
+} from './services/gemini';
 import {
   addSentMessage,
   clearGenerationCache,
@@ -60,6 +65,8 @@ export function App() {
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generatingStatus, setGeneratingStatus] = useState<string | null>(null);
+  const [activeModelLabel, setActiveModelLabel] = useState<string | null>(null);
   const [needsGeneration, setNeedsGeneration] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -93,16 +100,25 @@ export function App() {
       overrideSettings?: UserSettings
     ) => {
       const requestId = ++generationIdRef.current;
+      const effectiveSettings = overrideSettings ?? settings;
+      const initialLabel = getExpectedNextModelLabel(effectiveSettings);
       setIsGenerating(true);
+      setActiveModelLabel(initialLabel);
+      setGeneratingStatus(`כותב עם ${initialLabel}...`);
 
       const result = await generateLoveMessage({
         mode: targetMode,
         vibe: targetVibe,
         personalNote: targetNote,
-        settings: overrideSettings ?? settings,
+        settings: effectiveSettings,
         recentHistory: history,
         forceRegenerate,
         excludeText,
+        onProgress: (statusText, modelLabel) => {
+          if (requestId !== generationIdRef.current) return;
+          setGeneratingStatus(statusText);
+          if (modelLabel) setActiveModelLabel(modelLabel);
+        },
       });
 
       if (requestId !== generationIdRef.current) return;
@@ -121,6 +137,8 @@ export function App() {
       }));
       setNeedsGeneration(false);
       setIsGenerating(false);
+      setGeneratingStatus(null);
+      setActiveModelLabel(null);
 
       if (result.fallbackReason === 'quota') {
         showToast('מכסת Gemini זמנית מלאה • נטענה הודעה מהמאגר המקומי');
@@ -407,6 +425,9 @@ export function App() {
             errorDetail={draft.errorDetail}
             needsGeneration={needsGeneration}
             isGenerating={isGenerating}
+            expectedModelLabel={getExpectedNextModelLabel(settings)}
+            generatingStatus={generatingStatus}
+            activeModelLabel={activeModelLabel}
             hasApiKey={Boolean(
               settings.geminiApiKey.trim() ||
                 (settings.openRouterApiKey ?? '').trim() ||

@@ -30,6 +30,9 @@ interface ComposeViewProps {
   errorDetail?: string;
   needsGeneration: boolean;
   isGenerating: boolean;
+  expectedModelLabel: string;
+  generatingStatus: string | null;
+  activeModelLabel: string | null;
   hasApiKey: boolean;
   copied: boolean;
   onModeChange: (mode: MessageMode) => void;
@@ -92,6 +95,9 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   errorDetail,
   needsGeneration,
   isGenerating,
+  expectedModelLabel,
+  generatingStatus,
+  activeModelLabel,
   hasApiKey,
   copied,
   onModeChange,
@@ -250,18 +256,30 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
         {/* Card Header Bar */}
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
           <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate ${badge.tone}`}
-            >
-              {fallbackReason === 'offline' ? (
-                <WifiOff className="w-3 h-3 shrink-0" />
-              ) : source === 'ai' ? (
+            {isGenerating ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-[#F0C8B8] bg-[#9E2A3B]/30 border border-[#C7475D]/35">
+                <Sparkles className="w-3 h-3 shrink-0 animate-pulse" />
+                <span>{activeModelLabel || expectedModelLabel}</span>
+              </span>
+            ) : needsGeneration ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-[#E7A5AE] bg-[#9E2A3B]/20 border border-[#C7475D]/30">
                 <Sparkles className="w-3 h-3 shrink-0" />
-              ) : (
-                <Heart className="w-3 h-3 shrink-0" />
-              )}
-              <span>{badge.label}</span>
-            </span>
+                <span>יכתוב עם: {expectedModelLabel}</span>
+              </span>
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate ${badge.tone}`}
+              >
+                {fallbackReason === 'offline' ? (
+                  <WifiOff className="w-3 h-3 shrink-0" />
+                ) : source === 'ai' ? (
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Heart className="w-3 h-3 shrink-0" />
+                )}
+                <span>{badge.label}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
@@ -320,7 +338,9 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
                 <div className="h-4 w-[65%] rounded-full shimmer-bar" />
               </>
             )}
-            <p className="text-xs text-[#9A8F88] pt-1">כותב משהו מיוחד לטליה...</p>
+            <p className="text-xs text-[#E7A5AE]/90 pt-1">
+              {generatingStatus || `כותב עם ${expectedModelLabel}...`}
+            </p>
           </div>
         ) : (
           <div className="relative">
