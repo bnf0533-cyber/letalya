@@ -136,7 +136,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
@@ -144,10 +144,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#1C1C1E] border border-white/[0.1] shadow-2xl animate-sheet">
-        {/* Native iOS Sheet Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 bg-[#1C1C1E]/95 backdrop-blur-md border-b border-white/[0.08]">
-          <h2 id="settings-title" className="text-[17px] font-semibold text-white">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#13161F] border border-white/[0.1] shadow-2xl animate-sheet">
+        {/* Sticky Header */}
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 bg-[#13161F]/95 backdrop-blur-md border-b border-white/[0.07]">
+          <h2 id="settings-title" className="text-lg font-semibold text-[#F5EFEA]">
             הגדרות
           </h2>
           <button
@@ -155,9 +155,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="סגור הגדרות"
-            className="rounded-full p-1.5 bg-[#2C2C2E] text-[#8E8E93] hover:text-white transition-colors"
+            className="rounded-full p-1.5 text-[#9A8F88] hover:text-[#F5EFEA] hover:bg-white/[0.06] transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -166,9 +166,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex flex-col gap-2">
             <label
               htmlFor="settings-phone"
-              className="flex items-center gap-2 text-sm font-medium text-white"
+              className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]"
             >
-              <Phone className="w-4 h-4 text-[#8E8E93]" />
+              <Phone className="w-4 h-4 text-[#E7A5AE]" />
               <span>מספר הוואטסאפ של טליה</span>
             </label>
             <input
@@ -178,43 +178,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="972501234567"
-              className="w-full rounded-xl bg-[#2C2C2E] px-3.5 py-2.5 text-sm text-left text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30"
+              className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
             />
-            <span className={`text-[11px] ${phoneValid ? 'text-[#8E8E93]' : 'text-red-400'}`}>
+            <span className={`text-[11px] ${phoneValid ? 'text-[#9A8F88]' : 'text-rose-400'}`}>
               {phoneValid
                 ? 'פורמט בינלאומי ללא + (אפשר גם 050... ויומר אוטומטית)'
                 : 'נראה שהמספר קצר מדי — הזן מספר מלא כולל קידומת מדינה'}
             </span>
             {normalizedPhone && phoneValid && (
-              <div className="text-[11px] text-[#30D158] font-mono" dir="ltr">
+              <div className="text-[11px] text-emerald-400/90 font-mono" dir="ltr">
                 wa.me/{normalizedPhone}
               </div>
             )}
           </div>
 
           {/* Multi-Provider AI Keys Section */}
-          <div className="rounded-2xl bg-black/40 border border-white/[0.08] p-3.5 flex flex-col gap-4">
+          <div className="rounded-2xl bg-white/[0.025] border border-white/[0.07] p-3.5 flex flex-col gap-4">
             <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <KeyRound className="w-4 h-4 text-[#8E8E93]" />
-                <span>שרשרת ספקי AI (גיבוי אוטומטי)</span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFEA]">
+                <KeyRound className="w-4 h-4 text-[#E7A5AE]" />
+                <span>שרשרת ספקי AI (גיבוי אוטומטי בחינם)</span>
               </div>
-              <p className="text-[11px] text-[#8E8E93] mt-1 leading-relaxed">
-                סדר עדיפויות אוטומטי: <strong className="text-white">Gemini ← OpenRouter ← Groq</strong>.
+              <p className="text-[11px] text-[#9A8F88] mt-1 leading-relaxed">
+                האפליקציה מנסה אוטומטית לפי הסדר: <strong className="text-[#F5EFEA]">Gemini ← OpenRouter ← Groq</strong>. אם אחד מגיע למכסה, היא מדלגת מיד למודל חזק בספק הבא במקום לרדת למודל חלש.
               </p>
             </div>
 
-            {/* 1. Gemini */}
+            {/* 1. Gemini API Key */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="settings-api-key" className="text-xs font-medium text-white">
-                  1. Google Gemini
+                <label htmlFor="settings-api-key" className="text-xs font-medium text-[#F5EFEA]">
+                  1. Google Gemini (עדיפות ראשונה)
                 </label>
                 <a
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#0A84FF] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
                 >
                   <span>מפתח חינמי</span>
                   <ExternalLink className="w-3 h-3" />
@@ -229,13 +229,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => setGeminiKey(e.target.value)}
                   placeholder="AIzaSy..."
                   autoComplete="off"
-                  className="w-full rounded-xl bg-[#2C2C2E] px-3 py-2 pr-9 text-xs text-left text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
                 />
                 <button
                   type="button"
                   aria-label={showGemini ? 'הסתר מפתח Gemini' : 'הצג מפתח Gemini'}
                   onClick={() => setShowGemini((prev) => !prev)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] hover:text-white"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
                 >
                   {showGemini ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
@@ -247,23 +247,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       onClick={() => void handleTestGemini()}
                       disabled={Boolean(testingProvider)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-[#2C2C2E] hover:bg-[#3A3A3C] text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
                     >
-                      <Sparkles className="w-3 h-3" />
+                      <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
                       <span>{testingProvider === 'gemini' ? 'בודק...' : 'בדוק Gemini'}</span>
                     </button>
                     {!geminiTest && loadDetectedModel(geminiKey.trim()) && (
-                      <span className="text-[11px] text-[#30D158]">
+                      <span className="text-[11px] text-emerald-300/90">
                         נבחר: {formatModelDisplayName(loadDetectedModel(geminiKey.trim()) || undefined)}
                       </span>
                     )}
                   </div>
                   {geminiTest && (
                     <div
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
                         geminiTest.ok
-                          ? 'bg-[#30D158]/15 text-[#30D158]'
-                          : 'bg-red-500/15 text-red-300'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                       }`}
                     >
                       {geminiTest.ok
@@ -275,17 +275,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
             </div>
 
-            {/* 2. OpenRouter */}
-            <div className="flex flex-col gap-1.5 pt-2.5 border-t border-white/[0.08]">
+            {/* 2. OpenRouter API Key (DeepSeek / Qwen / Llama Free) */}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
               <div className="flex items-center justify-between">
-                <label htmlFor="settings-openrouter-key" className="text-xs font-medium text-white">
-                  2. OpenRouter (DeepSeek / Qwen)
+                <label htmlFor="settings-openrouter-key" className="text-xs font-medium text-[#F5EFEA]">
+                  2. OpenRouter (DeepSeek / Qwen בחינם)
                 </label>
                 <a
                   href="https://openrouter.ai/keys"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#0A84FF] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
                 >
                   <span>מפתח חינמי</span>
                   <ExternalLink className="w-3 h-3" />
@@ -300,13 +300,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => setOpenRouterKey(e.target.value)}
                   placeholder="sk-or-v1-..."
                   autoComplete="off"
-                  className="w-full rounded-xl bg-[#2C2C2E] px-3 py-2 pr-9 text-xs text-left text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
                 />
                 <button
                   type="button"
                   aria-label={showOpenRouter ? 'הסתר מפתח OpenRouter' : 'הצג מפתח OpenRouter'}
                   onClick={() => setShowOpenRouter((prev) => !prev)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] hover:text-white"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
                 >
                   {showOpenRouter ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
@@ -317,17 +317,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={() => void handleTestOpenRouter()}
                     disabled={Boolean(testingProvider)}
-                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-[#2C2C2E] hover:bg-[#3A3A3C] text-white disabled:opacity-50"
+                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
                     <span>{testingProvider === 'openrouter' ? 'בודק...' : 'בדוק OpenRouter'}</span>
                   </button>
                   {openRouterTest && (
                     <div
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
                         openRouterTest.ok
-                          ? 'bg-[#30D158]/15 text-[#30D158]'
-                          : 'bg-red-500/15 text-red-300'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                       }`}
                     >
                       {openRouterTest.ok
@@ -339,17 +339,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
             </div>
 
-            {/* 3. Groq */}
-            <div className="flex flex-col gap-1.5 pt-2.5 border-t border-white/[0.08]">
+            {/* 3. Groq API Key (Ultra-Fast Free Backup) */}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
               <div className="flex items-center justify-between">
-                <label htmlFor="settings-groq-key" className="text-xs font-medium text-white">
-                  3. Groq (Llama 3.3 70B • מהיר)
+                <label htmlFor="settings-groq-key" className="text-xs font-medium text-[#F5EFEA]">
+                  3. Groq (אלפי בקשות חינם ביום • מהיר)
                 </label>
                 <a
                   href="https://console.groq.com/keys"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#0A84FF] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
                 >
                   <span>מפתח חינמי</span>
                   <ExternalLink className="w-3 h-3" />
@@ -364,13 +364,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => setGroqKey(e.target.value)}
                   placeholder="gsk_..."
                   autoComplete="off"
-                  className="w-full rounded-xl bg-[#2C2C2E] px-3 py-2 pr-9 text-xs text-left text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
                 />
                 <button
                   type="button"
                   aria-label={showGroq ? 'הסתר מפתח Groq' : 'הצג מפתח Groq'}
                   onClick={() => setShowGroq((prev) => !prev)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] hover:text-white"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
                 >
                   {showGroq ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
@@ -381,17 +381,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={() => void handleTestGroq()}
                     disabled={Boolean(testingProvider)}
-                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-[#2C2C2E] hover:bg-[#3A3A3C] text-white disabled:opacity-50"
+                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
                     <span>{testingProvider === 'groq' ? 'בודק...' : 'בדוק Groq'}</span>
                   </button>
                   {groqTest && (
                     <div
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
                         groqTest.ok
-                          ? 'bg-[#30D158]/15 text-[#30D158]'
-                          : 'bg-red-500/15 text-red-300'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                       }`}
                     >
                       {groqTest.ok
@@ -403,16 +403,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
             </div>
 
-            <p className="flex items-start gap-1.5 text-[11px] text-[#8E8E93] leading-relaxed pt-1">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#30D158]" />
-              <span>כל המפתחות נשמרים רק באייפון שלך ולא עולים לשום שרת.</span>
+            <p className="flex items-start gap-1.5 text-[11px] text-[#9A8F88] leading-relaxed pt-1">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400/80" />
+              <span>כל המפתחות נשמרים אך ורק באייפון שלך ב-localStorage ולא עולים לשום שרת.</span>
             </p>
           </div>
 
           {/* Gemini Model Preference */}
           <div className="flex flex-col gap-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-white">
-              <Cpu className="w-4 h-4 text-[#8E8E93]" />
+            <label className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]">
+              <Cpu className="w-4 h-4 text-[#E7A5AE]" />
               <span>עדיפות מודל ב-Gemini</span>
             </label>
             <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="בחירת מודל Gemini">
@@ -428,21 +428,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => setModel(opt.id)}
                     className={`w-full text-right rounded-xl px-3.5 py-2.5 border transition-all ${
                       selected
-                        ? 'bg-[#2C2C2E] border-white/40 text-white'
-                        : 'bg-black/35 border-white/[0.06] text-[#8E8E93] hover:border-white/15'
+                        ? 'bg-[#9E2A3B]/20 border-[#C7475D]/60 text-[#F5EFEA]'
+                        : 'bg-[#0D0F14]/80 border-white/[0.07] text-[#BEB3AB] hover:border-white/15'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-white">{opt.label}</span>
+                      <span className="text-[13px] font-semibold text-[#F5EFEA]">
+                        {opt.label}
+                      </span>
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          selected ? 'bg-white text-black' : 'bg-[#2C2C2E] text-[#8E8E93]'
+                          selected
+                            ? 'bg-[#9E2A3B]/40 text-[#F5EFEA]'
+                            : 'bg-white/[0.05] text-[#9A8F88]'
                         }`}
                       >
                         {opt.tier}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#8E8E93] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#9A8F88] mt-0.5 leading-snug">
                       {opt.description}
                     </p>
                   </button>
@@ -451,13 +455,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Personal Context */}
+          {/* Personal Context / Inside Details */}
           <div className="flex flex-col gap-2">
             <label
               htmlFor="settings-context"
-              className="flex items-center gap-2 text-sm font-medium text-white"
+              className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]"
             >
-              <Sparkles className="w-4 h-4 text-[#8E8E93]" />
+              <Sparkles className="w-4 h-4 text-[#E7A5AE]" />
               <span>פרטים אישיים והקשר פנימי ל-AI</span>
             </label>
             <textarea
@@ -467,21 +471,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               value={context}
               onChange={(e) => setContext(e.target.value)}
               placeholder='למשל: "אנחנו זוג חרדי שומר שבת, כינויים: טליוש, שפה חמה ומכבדת..."'
-              className="w-full rounded-xl bg-[#2C2C2E] px-3.5 py-2.5 text-sm text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30 resize-none leading-relaxed"
+              className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70 resize-none leading-relaxed"
             />
-            <span className="text-[11px] text-[#636366] text-left tabular-nums">
+            <span className="text-[11px] text-[#7F7670] text-left tabular-nums">
               {context.length}/320
             </span>
           </div>
 
-          {/* Personal Writing Style */}
+          {/* Personal Writing Style / Voice Matching */}
           <div className="flex flex-col gap-2">
             <label
               htmlFor="settings-writing-style"
-              className="flex items-center gap-2 text-sm font-medium text-white"
+              className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]"
             >
-              <Sparkles className="w-4 h-4 text-[#8E8E93]" />
-              <span>סגנון הכתיבה שלי</span>
+              <Sparkles className="w-4 h-4 text-[#E7A5AE]" />
+              <span>סגנון הכתיבה שלי (לאותנטיות מקסימלית)</span>
             </label>
             <textarea
               id="settings-writing-style"
@@ -490,19 +494,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               value={writingStyle}
               onChange={(e) => setWritingStyle(e.target.value)}
               placeholder='תאר איך אתה מדבר או הדבק 1–2 הודעות אמיתיות שכתבת לה'
-              className="w-full rounded-xl bg-[#2C2C2E] px-3.5 py-2.5 text-sm text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/30 resize-none leading-relaxed"
+              className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70 resize-none leading-relaxed"
             />
-            <span className="text-[11px] text-[#636366] text-left tabular-nums">
+            <span className="text-[11px] text-[#7F7670] text-left tabular-nums">
               {writingStyle.length}/320
             </span>
           </div>
 
-          {/* Native iOS Primary White Save Button */}
+          {/* Save Button */}
           <button
             id="save-settings-btn"
             type="submit"
             disabled={!phoneValid}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl py-3.5 bg-white hover:bg-white/90 text-black text-[15px] font-bold transition-all active:scale-[0.98] disabled:opacity-40"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl py-3.5 bg-[#8E2336] hover:bg-[#A82D42] text-[#F5EFEA] text-sm font-semibold shadow-lg transition-all active:scale-[0.98] disabled:opacity-50"
           >
             <Check className="w-4 h-4" />
             <span>שמור הגדרות</span>
@@ -510,23 +514,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* iOS Install Hint */}
           {!isStandalone && (
-            <div className="rounded-2xl bg-black/35 border border-white/[0.06] p-3.5 flex items-start gap-2.5">
-              <Smartphone className="w-4 h-4 text-[#8E8E93] shrink-0 mt-0.5" />
-              <div className="text-xs text-[#8E8E93] leading-relaxed">
-                <strong className="text-white font-medium block mb-0.5">
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3.5 flex items-start gap-2.5">
+              <Smartphone className="w-4 h-4 text-[#E7A5AE] shrink-0 mt-0.5" />
+              <div className="text-xs text-[#BEB3AB] leading-relaxed">
+                <strong className="text-[#F5EFEA] font-medium block mb-0.5">
                   התקנה על מסך הבית באייפון
                 </strong>
-                בספארי, לחץ על שיתוף (↑) ובחר <span className="text-white">״הוסף למסך הבית״</span>.
+                בספארי, לחץ על כפתור השיתוף (↑) בתחתית המסך ובחר{' '}
+                <span className="text-[#F5EFEA]">״הוסף למסך הבית״</span> לחוויה מלאה כאפליקציה.
               </div>
             </div>
           )}
 
           {/* Data Management */}
-          <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-3 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={onClearCache}
-              className="text-xs text-[#8E8E93] hover:text-white transition-colors"
+              className="text-xs text-[#9A8F88] hover:text-[#F5EFEA] transition-colors"
             >
               נקה מטמון הודעות
             </button>
@@ -542,7 +547,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     setConfirmClear(false);
                   }
                 }}
-                className="inline-flex items-center gap-1 text-xs text-red-400 hover:text-red-300 transition-colors"
+                className="inline-flex items-center gap-1 text-xs text-rose-400/90 hover:text-rose-300 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>

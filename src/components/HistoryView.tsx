@@ -3,7 +3,7 @@ import {
   CheckCircle2,
   Copy,
   Flame,
-  MessageSquare,
+  MessageCircleHeart,
   RotateCcw,
   Search,
   Trash2,
@@ -44,6 +44,7 @@ function computeStreakDays(history: SentMessage[]): number {
   const cursor = new Date();
   let streak = 0;
 
+  // If nothing sent today yet, check starting from yesterday so streak doesn't feel lost mid-morning
   if (!uniqueDays.has(getDayKey(cursor.getTime()))) {
     cursor.setDate(cursor.getDate() - 1);
   }
@@ -113,12 +114,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   );
 
   return (
-    <div className="flex flex-col gap-3.5 pb-6 animate-fade-up">
-      {/* Native iOS Inset Grouped Stats */}
-      <section aria-label="מעקב היום" className="ios-card rounded-2xl p-4">
+    <div className="flex flex-col gap-4 pb-6 animate-fade-up">
+      {/* Today's Tracker Summary Card */}
+      <section aria-label="מעקב היום" className="glass-card rounded-3xl p-4">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-white">היום</h2>
-          <span className="text-xs text-[#8E8E93]">
+          <h2 className="text-sm font-semibold text-[#F5EFEA]">היום לטליה</h2>
+          <span className="text-xs text-[#9A8F88]">
             {new Date().toLocaleDateString('he-IL', {
               weekday: 'long',
               day: 'numeric',
@@ -127,73 +128,73 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-x-reverse divide-white/[0.08]">
-          <div className="text-center px-2">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.05] p-3 text-center">
             <div className="flex items-center justify-center mb-1">
               <CheckCircle2
                 className={`w-4 h-4 ${
-                  todayStats.lettersToday > 0 ? 'text-[#30D158]' : 'text-[#636366]'
+                  todayStats.lettersToday > 0 ? 'text-emerald-400' : 'text-[#7F7670]'
                 }`}
               />
             </div>
-            <div className="text-base font-bold text-white">
+            <div className="text-base font-bold text-[#F5EFEA]">
               {todayStats.lettersToday > 0 ? 'נשלח' : 'טרם'}
             </div>
-            <div className="text-[11px] text-[#8E8E93] mt-0.5">מכתב יומי</div>
+            <div className="text-[11px] text-[#9A8F88] mt-0.5">מכתב יומי</div>
           </div>
 
-          <div className="text-center px-2">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.05] p-3 text-center">
             <div className="flex items-center justify-center mb-1">
-              <MessageSquare className="w-4 h-4 text-white/80" />
+              <MessageCircleHeart className="w-4 h-4 text-[#E7A5AE]" />
             </div>
-            <div className="text-base font-bold text-white tabular-nums">
+            <div className="text-base font-bold text-[#F5EFEA] tabular-nums">
               {todayStats.pulsesToday}
             </div>
-            <div className="text-[11px] text-[#8E8E93] mt-0.5">הודעות קצרות</div>
+            <div className="text-[11px] text-[#9A8F88] mt-0.5">הודעות קצרות</div>
           </div>
 
-          <div className="text-center px-2">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.05] p-3 text-center">
             <div className="flex items-center justify-center mb-1">
-              <Flame className="w-4 h-4 text-amber-400" />
+              <Flame className="w-4 h-4 text-amber-400/90" />
             </div>
-            <div className="text-base font-bold text-white tabular-nums">
+            <div className="text-base font-bold text-[#F5EFEA] tabular-nums">
               {todayStats.streak}
             </div>
-            <div className="text-[11px] text-[#8E8E93] mt-0.5">ימים ברצף</div>
+            <div className="text-[11px] text-[#9A8F88] mt-0.5">ימים ברצף</div>
           </div>
         </div>
       </section>
 
-      {/* Native iOS Search Bar & Filter Pills */}
+      {/* Search & Mode Filter */}
       <div className="flex flex-col gap-2.5">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#636366] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#7F7670] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="history-search-input"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="חיפוש בהודעות שנשלחו..."
-            className="w-full rounded-xl bg-[#1C1C1E] pr-10 pl-9 py-2.5 text-sm text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/25"
+            placeholder="חיפוש בהודעות ומכתבים קודמים..."
+            className="w-full rounded-xl bg-[#151821]/90 border border-white/[0.08] pr-10 pl-9 py-2.5 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors"
           />
           {query && (
             <button
               type="button"
               aria-label="נקה חיפוש"
               onClick={() => setQuery('')}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] hover:text-white"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {(
             [
               { id: 'all', label: `הכל (${history.length})` },
-              { id: 'letter', label: 'מכתבים' },
-              { id: 'pulse', label: 'קצרות' },
+              { id: 'letter', label: 'מכתבים יומיים' },
+              { id: 'pulse', label: 'הודעות קצרות' },
             ] as const
           ).map((pill) => {
             const active = filterMode === pill.id;
@@ -202,10 +203,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 key={pill.id}
                 type="button"
                 onClick={() => setFilterMode(pill.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 border ${
                   active
-                    ? 'bg-white text-black font-semibold'
-                    : 'bg-[#1C1C1E] text-[#8E8E93] hover:text-white'
+                    ? 'bg-[#8E2336] border-[#C7475D]/50 text-[#F5EFEA]'
+                    : 'bg-white/[0.03] border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA]'
                 }`}
               >
                 {pill.label}
@@ -217,59 +218,65 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       {/* History Log List */}
       {filtered.length === 0 ? (
-        <div className="ios-card rounded-2xl p-8 text-center flex flex-col items-center gap-2">
-          <MessageSquare className="w-7 h-7 text-[#636366]" />
-          <p className="text-sm font-medium text-white">
+        <div className="glass-card rounded-3xl p-8 text-center flex flex-col items-center gap-2">
+          <MessageCircleHeart className="w-8 h-8 text-[#9E2A3B]/80" />
+          <p className="text-sm font-medium text-[#F5EFEA]">
             {history.length === 0
-              ? 'עדיין לא נשלחו הודעות'
-              : 'לא נמצאו הודעות תואמות'}
+              ? 'עדיין לא נשלחו הודעות מהאפליקציה'
+              : 'לא נמצאו הודעות תואמות לחיפוש'}
           </p>
-          <p className="text-xs text-[#8E8E93] max-w-[260px]">
+          <p className="text-xs text-[#9A8F88] max-w-[260px]">
             {history.length === 0
-              ? 'ברגע שתלחץ על "שלח בוואטסאפ", ההודעה תישמר כאן אוטומטית.'
-              : 'נסה מילה אחרת או סינון אחר.'}
+              ? 'ברגע שתלחץ על "שלח בוואטסאפ", ההודעה תישמר כאן אוטומטית כדי למנוע חזרות.'
+              : 'נסה לחפש מילה אחרת או להחליף סינון.'}
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {filtered.map((item) => {
             const vibeInfo = vibeMap[item.vibe];
             return (
               <article
                 key={item.id}
-                className="ios-card rounded-2xl p-4 flex flex-col gap-2.5"
+                className="glass-card rounded-2xl p-4 flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-md bg-[#2C2C2E] text-white px-2 py-0.5 font-medium">
+                    <span className="rounded-md bg-[#9E2A3B]/25 text-[#F0C8B8] px-2 py-0.5 font-medium">
                       {MODE_LABELS[item.mode].title}
                     </span>
                     {vibeInfo && (
-                      <span className="text-[#8E8E93]">
+                      <span className="rounded-md bg-white/[0.05] text-[#BEB3AB] px-2 py-0.5">
                         {vibeInfo.emoji} {vibeInfo.shortLabel}
                       </span>
                     )}
                   </div>
-                  <time className="text-[#636366] shrink-0 tabular-nums">
+                  <time className="text-[#7F7670] shrink-0">
                     {formatHebrewTimestamp(item.timestamp)}
                   </time>
                 </div>
 
                 {item.personalNote && (
-                  <div className="text-[11px] text-[#8E8E93] bg-[#2C2C2E] rounded-lg px-2.5 py-1 w-fit">
-                    {item.personalNote}
+                  <div className="text-[11px] text-[#E7A5AE]/90 bg-[#9E2A3B]/10 rounded-lg px-2.5 py-1 w-fit">
+                    הקשר: {item.personalNote}
                   </div>
                 )}
 
-                <p className="whitespace-pre-line text-[15px] leading-relaxed text-white/95">
+                <p
+                  className={`whitespace-pre-line text-[#F5EFEA]/95 ${
+                    item.mode === 'letter'
+                      ? 'font-editorial text-[16.5px] leading-[1.68]'
+                      : 'text-sm leading-relaxed'
+                  }`}
+                >
                   {item.text}
                 </p>
 
-                <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-white/[0.08]">
+                <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-white/[0.05]">
                   <button
                     type="button"
                     onClick={() => onCopyText(item.text)}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-[#8E8E93] hover:text-white hover:bg-[#2C2C2E] transition-colors"
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-[#BEB3AB] hover:text-[#F5EFEA] hover:bg-white/[0.06] transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>העתק</span>
@@ -277,7 +284,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onReuse(item)}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-white hover:bg-[#2C2C2E] transition-colors"
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-[#E7A5AE] hover:text-[#F5EFEA] hover:bg-[#9E2A3B]/20 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>טען לעריכה</span>
@@ -286,7 +293,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     type="button"
                     onClick={() => onDelete(item.id)}
                     aria-label="מחק מההיסטוריה"
-                    className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#636366] hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                    className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#7F7670] hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -1,15 +1,15 @@
 {
-  "name": "לטליה",
+  "name": "לטליה — מכתבי אהבה יומיים",
   "short_name": "לטליה",
-  "description": "מכתבים והודעות לטליה ישירות לוואטסאפ",
+  "description": "מכתבי אהבה יומיים והודעות מתוקות לטליה ישירות לוואטסאפ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "he",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0D0F14",
+  "theme_color": "#0D0F14",
   "categories": ["lifestyle", "personalization"],
   "icons": [
     {
