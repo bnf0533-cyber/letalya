@@ -42,10 +42,9 @@ const STATIC_OPENROUTER_FREE = [
 ];
 
 const STATIC_GROQ_MODELS = [
-  'moonshotai/kimi-k2-instruct',
-  'qwen/qwen3-32b',
   'llama-3.3-70b-versatile',
   'meta-llama/llama-4-maverick-17b-128e-instruct',
+  'moonshotai/kimi-k2-instruct',
   'meta-llama/llama-4-scout-17b-16e-instruct',
 ];
 
@@ -419,16 +418,16 @@ async function callOpenRouterModel(
 
 function scoreGroqModel(id: string): number {
   const name = id.toLowerCase();
-  if (/whisper|tts|guard|embed|distil|playai|orpheus|compound/i.test(name)) return -1;
+  // Exclude non-text models AND small Qwen models that produce broken Hebrew
+  if (/whisper|tts|guard|embed|distil|playai|orpheus|compound|qwen/i.test(name)) return -1;
 
-  if (name.includes('kimi-k2')) return 1000;
-  if (name.includes('qwen3-32b') || name.includes('qwen-qwq')) return 950;
-  if (name.includes('llama-4-maverick')) return 930;
-  if (name.includes('llama-3.3-70b')) return 900;
+  if (name.includes('llama-3.3-70b')) return 1000;
+  if (name.includes('llama-4-maverick')) return 960;
+  if (name.includes('kimi-k2')) return 920;
   if (name.includes('llama-4-scout')) return 860;
   if (name.includes('deepseek')) return 840;
-  if (name.includes('llama-3.1-8b')) return 500;
-  return 300;
+  if (name.includes('llama-3.1-8b')) return 400;
+  return 200;
 }
 
 async function discoverGroqModels(apiKey: string): Promise<string[]> {
@@ -473,7 +472,7 @@ async function callGroqModel(
         { role: 'user', content: userPrompt },
       ],
       max_tokens: mode === 'letter' ? 1200 : 400,
-      temperature: 0.85,
+      temperature: 0.65,
     }),
   });
 
@@ -612,13 +611,14 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
     'המטרה העליונה היא אותנטיות מוחלטת והתאמה מלאה למציאות: שהטקסט יישמע 100% כמו גבר אמיתי שכתב מהלב בווטסאפ, ובשום אופן לא כמו AI, לא כמו ברכת יום הולדת מגוגל ולא כמו תרגום מאנגלית.',
     '',
     'כללי ברזל להקשר, זמן ואורח חיים (חובה להקפיד על כל סעיף):',
-    '- קרא בעיון את היום והשעה הנוכחיים בישראל שתקבל בהודעת המשתמש, והתאם את הטקסט בדיוק לזמן הזה.',
+    '- קרא בעיון את היום והשעה הנוכחיים בישראל שתקבל בהודעת המשתמש, והתאם את הטקסט בדיוק לזמן הזה. אם היום יום ראשון/שני/שלישי/רביעי/חמישי, אסור לכתוב "ערב שבת" או "מוצאי שבת"!',
     '- במוצאי שבת: כתוב ברוח של מוצאי שבת, שבוע טוב ותחילת שבוע חדש אחרי השבת. לעולם אל תכתוב במוצאי שבת או בלילה דברים כמו "יוצא מהעבודה", "באמצע היום", "נחכה לערב" או "המשך יום נעים".',
     '- בערב או בלילה: אל תכתוב "יום עבודה" או "המשך יום מוצלח". בבוקר: כתוב ברוח של פתיחת יום.',
     '- כבד באופן מוחלט את אורח החיים, הערכים והפרטים האישיים שמוזנים למטה (למשל אורח חיים חרדי / דתי / שומר שבת, שפה צנועה, חמה ומכבדת).',
     '- לעולם אל תמציא תרחישים, מקומות או פעילויות שלא הוזכרו ועלולים לא להתאים למציאות או לאורח החיים (כמו "יוצא מהמשרד", "בית קפה", "סרט" וכו׳). אם אין פרט ספציפי, כתוב על הרגש האמיתי ועל הזוגיות בלי להמציא סיפורים.',
     '',
-    'כללי ברזל לסגנון ואותנטיות:',
+    'כללי ברזל לעברית תקנית, סגנון ואותנטיות:',
+    '- הדובר הוא גבר (זכר) שכותב לאשתו (נקבה). הקפד ב-100% על לשון זכר ונקבה נכונה ועברית ישראלית טבעית לגמרי (בלי תרגום מילולי מאנגלית ובלי מילים משובשות).',
     '- עברית ישראלית מדוברת, טבעית, חמה וישירה בגובה העיניים. לא שפה מליצית או פואטית מדי.',
     '- אסור בהחלט להשתמש בקלישאות AI שחוקות כמו: "לעצור רגע בתוך כל הרעש", "מילים לא יכולות להסביר", "שילוב נדיר של...", "האור בחיי", "זכיתי בפיס", "לא מובן לי מאליו", "העוגן שלי", "כל פרק בחיים".',
     '- אסור בהחלט להשתמש במקף ארוך (—) או בקו מפריד מיותר, ואסור להשתמש ברשימות סימטריות של שלושה תיאורים ("החיוך שלך, הצחוק שלך, המבט שלך").',
