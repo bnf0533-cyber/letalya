@@ -171,8 +171,9 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           )}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {VIBE_OPTIONS.map((opt) => {
+          {VIBE_OPTIONS.map((opt, idx) => {
             const active = vibe === opt.id;
+            const spanFull = VIBE_OPTIONS.length % 2 === 1 && idx === VIBE_OPTIONS.length - 1;
             return (
               <button
                 key={opt.id}
@@ -180,6 +181,8 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
                 type="button"
                 onClick={() => onVibeChange(opt.id)}
                 className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] border ${
+                  spanFull ? 'col-span-2' : ''
+                } ${
                   active
                     ? 'bg-[#9E2A3B]/25 border-[#C7475D]/50 text-[#F5EFEA] shadow-sm'
                     : 'bg-[#171B25]/70 border-white/[0.06] text-[#BEB3AB] hover:border-white/15 hover:text-[#F5EFEA]'

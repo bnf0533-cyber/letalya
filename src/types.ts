@@ -1,6 +1,6 @@
 export type MessageMode = 'letter' | 'pulse';
 
-export type VibeType = 'romantic' | 'playful' | 'appreciation' | 'missing';
+export type VibeType = 'romantic' | 'playful' | 'appreciation' | 'missing' | 'edgy';
 
 export type MessageSource = 'ai' | 'fallback' | 'edited';
 
@@ -127,6 +127,7 @@ export const VIBE_OPTIONS: VibeOption[] = [
   { id: 'playful', label: 'מצחיק / קליל', shortLabel: 'קליל', emoji: '✨' },
   { id: 'appreciation', label: 'הערכה על היומיום', shortLabel: 'הערכה', emoji: '🌿' },
   { id: 'missing', label: 'געגוע', shortLabel: 'געגוע', emoji: '🌙' },
+  { id: 'edgy', label: 'רומנטי עם עוקץ (הסגנון שלי)', shortLabel: 'עם עוקץ', emoji: '🔥' },
 ];
 
 export const MODE_LABELS: Record<MessageMode, { title: string; subtitle: string }> = {
