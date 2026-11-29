@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Feather, Heart, Settings } from 'lucide-react';
+import { BookHeart, Clock, Feather, Heart, Settings } from 'lucide-react';
 import { ComposeView } from './components/ComposeView';
 import { HistoryView } from './components/HistoryView';
+import { LinesBankView } from './components/LinesBankView';
 import { SettingsModal } from './components/SettingsModal';
 import { generateLoveMessage, lookupCachedMessage, pickFallbackMessage } from './services/gemini';
 import {
@@ -24,7 +25,7 @@ import type {
   VibeType,
 } from './types';
 
-type ActiveTab = 'compose' | 'history';
+type ActiveTab = 'compose' | 'lines' | 'history';
 
 function isToday(ts: number): boolean {
   const now = new Date();
@@ -238,6 +239,38 @@ export function App() {
     }
   };
 
+  const handleSendCuratedLine = (lineText: string, categoryLabel: string) => {
+    const cleanText = lineText.trim();
+    if (!cleanText) return;
+
+    const entry: SentMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text: cleanText,
+      mode: 'pulse',
+      vibe: 'playful',
+      timestamp: Date.now(),
+      source: 'fallback',
+      personalNote: categoryLabel,
+    };
+
+    const nextHistory = addSentMessage(entry);
+    setHistory(nextHistory);
+
+    const url = buildWhatsAppUrl(settings.talyaPhone, cleanText);
+    showToast(
+      settings.talyaPhone
+        ? 'סומן כנשלח • פותח את וואטסאפ של טליה'
+        : 'סומן כנשלח • פותח את וואטסאפ לבחירת צ׳אט'
+    );
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = url;
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const handleSaveSettings = (nextSettings: UserSettings) => {
     const apiChanged =
       nextSettings.geminiApiKey !== settings.geminiApiKey ||
@@ -367,6 +400,12 @@ export function App() {
             onCopy={() => void handleCopyText(draft.text)}
             onOpenSettings={() => setIsSettingsOpen(true)}
           />
+        ) : activeTab === 'lines' ? (
+          <LinesBankView
+            history={history}
+            onSendLine={handleSendCuratedLine}
+            onCopyText={(t) => void handleCopyText(t)}
+          />
         ) : (
           <HistoryView
             history={history}
@@ -393,7 +432,7 @@ export function App() {
         aria-label="ניווט ראשי"
         className="glass-nav safe-bottom fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="max-w-md mx-auto grid grid-cols-2 px-4 pt-2">
+        <div className="max-w-md mx-auto grid grid-cols-3 px-3 pt-2">
           <button
             id="nav-compose-btn"
             type="button"
@@ -406,6 +445,20 @@ export function App() {
           >
             <Feather className="w-5 h-5" />
             <span className="text-[11px] font-medium">כתיבה</span>
+          </button>
+
+          <button
+            id="nav-lines-btn"
+            type="button"
+            onClick={() => setActiveTab('lines')}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
+              activeTab === 'lines'
+                ? 'text-[#E7A5AE]'
+                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+            }`}
+          >
+            <BookHeart className="w-5 h-5" />
+            <span className="text-[11px] font-medium">משפטים</span>
           </button>
 
           <button
