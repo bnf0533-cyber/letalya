@@ -31,6 +31,8 @@ export interface SentMessage {
 
 export interface UserSettings {
   geminiApiKey: string;
+  openRouterApiKey: string;
+  groqApiKey: string;
   geminiModel: GeminiModelChoice;
   talyaPhone: string;
   personalContext: string;
@@ -104,7 +106,31 @@ export const MODEL_OPTIONS: ModelOption[] = [
 ];
 
 export function formatModelDisplayName(modelId?: string): string {
-  if (!modelId) return 'Gemini AI';
+  if (!modelId) return 'AI';
+
+  if (modelId.startsWith('openrouter:')) {
+    const slug = modelId.replace('openrouter:', '').replace(/:free$/, '');
+    const short = slug.split('/').pop() || slug;
+    if (/deepseek/i.test(short)) return `OpenRouter • DeepSeek`;
+    if (/qwen/i.test(short)) return `OpenRouter • Qwen`;
+    if (/llama/i.test(short)) return `OpenRouter • Llama`;
+    if (/mistral/i.test(short)) return `OpenRouter • Mistral`;
+    if (/gemini/i.test(short)) return `OpenRouter • Gemini`;
+    if (short === 'free') return `OpenRouter • Free Auto`;
+    return `OpenRouter • ${short}`;
+  }
+
+  if (modelId.startsWith('groq:')) {
+    const slug = modelId.replace('groq:', '');
+    const short = slug.split('/').pop() || slug;
+    if (/kimi/i.test(short)) return `Groq • Kimi K2`;
+    if (/qwen/i.test(short)) return `Groq • Qwen`;
+    if (/llama-4/i.test(short)) return `Groq • Llama 4`;
+    if (/llama-3\.3-70b/i.test(short)) return `Groq • Llama 3.3 70B`;
+    if (/deepseek/i.test(short)) return `Groq • DeepSeek`;
+    return `Groq • ${short}`;
+  }
+
   const clean = modelId.replace(/^models\//, '');
   const map: Record<string, string> = {
     'gemini-4-carbon': 'Gemini 4 Carbon',

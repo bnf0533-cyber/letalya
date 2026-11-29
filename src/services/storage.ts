@@ -10,6 +10,8 @@ const KEYS = {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   geminiApiKey: '',
+  openRouterApiKey: '',
+  groqApiKey: '',
   geminiModel: 'auto',
   talyaPhone: '',
   personalContext: '',

@@ -284,14 +284,22 @@ export function App() {
   const handleSaveSettings = (nextSettings: UserSettings) => {
     const apiChanged =
       nextSettings.geminiApiKey !== settings.geminiApiKey ||
+      nextSettings.openRouterApiKey !== settings.openRouterApiKey ||
+      nextSettings.groqApiKey !== settings.groqApiKey ||
       nextSettings.geminiModel !== settings.geminiModel;
 
     setSettings(nextSettings);
     saveSettings(nextSettings);
     showToast('ההגדרות נשמרו בהצלחה');
 
-    // Immediately generate a fresh AI message when user adds/updates API key or model
-    if (apiChanged && nextSettings.geminiApiKey.trim()) {
+    const hasAnyKey = Boolean(
+      nextSettings.geminiApiKey.trim() ||
+        nextSettings.openRouterApiKey.trim() ||
+        nextSettings.groqApiKey.trim()
+    );
+
+    // Immediately generate a fresh AI message when user adds/updates any AI key or model
+    if (apiChanged && hasAnyKey) {
       void runGeneration(
         draft.mode,
         draft.vibe,
@@ -399,7 +407,11 @@ export function App() {
             errorDetail={draft.errorDetail}
             needsGeneration={needsGeneration}
             isGenerating={isGenerating}
-            hasApiKey={Boolean(settings.geminiApiKey.trim())}
+            hasApiKey={Boolean(
+              settings.geminiApiKey.trim() ||
+                (settings.openRouterApiKey ?? '').trim() ||
+                (settings.groqApiKey ?? '').trim()
+            )}
             copied={copied}
             onModeChange={handleModeChange}
             onVibeChange={handleVibeChange}

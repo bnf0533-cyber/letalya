@@ -13,7 +13,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { testApiKeyConnection, type ApiTestResult } from '../services/gemini';
+import {
+  testApiKeyConnection,
+  testGroqConnection,
+  testOpenRouterConnection,
+  type ApiTestResult,
+} from '../services/gemini';
 import { loadDetectedModel } from '../services/storage';
 import { isValidWhatsAppPhone, normalizePhoneNumber } from '../services/whatsapp';
 import {
@@ -42,35 +47,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearCache,
   onClearHistory,
 }) => {
-  const [apiKey, setApiKey] = useState(settings.geminiApiKey);
+  const [geminiKey, setGeminiKey] = useState(settings.geminiApiKey);
+  const [openRouterKey, setOpenRouterKey] = useState(settings.openRouterApiKey ?? '');
+  const [groqKey, setGroqKey] = useState(settings.groqApiKey ?? '');
   const [model, setModel] = useState<GeminiModelChoice>(settings.geminiModel ?? 'auto');
   const [phone, setPhone] = useState(settings.talyaPhone);
   const [context, setContext] = useState(settings.personalContext);
   const [writingStyle, setWritingStyle] = useState(settings.writingStyle ?? '');
-  const [showKey, setShowKey] = useState(false);
+
+  const [showGemini, setShowGemini] = useState(false);
+  const [showOpenRouter, setShowOpenRouter] = useState(false);
+  const [showGroq, setShowGroq] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [isTestingKey, setIsTestingKey] = useState(false);
-  const [testResult, setTestResult] = useState<ApiTestResult | null>(null);
+
+  const [testingProvider, setTestingProvider] = useState<'gemini' | 'openrouter' | 'groq' | null>(
+    null
+  );
+  const [geminiTest, setGeminiTest] = useState<ApiTestResult | null>(null);
+  const [openRouterTest, setOpenRouterTest] = useState<ApiTestResult | null>(null);
+  const [groqTest, setGroqTest] = useState<ApiTestResult | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setApiKey(settings.geminiApiKey);
+      setGeminiKey(settings.geminiApiKey);
+      setOpenRouterKey(settings.openRouterApiKey ?? '');
+      setGroqKey(settings.groqApiKey ?? '');
       setModel(settings.geminiModel ?? 'auto');
       setPhone(settings.talyaPhone);
       setContext(settings.personalContext);
       setWritingStyle(settings.writingStyle ?? '');
       setConfirmClear(false);
-      setTestResult(null);
+      setGeminiTest(null);
+      setOpenRouterTest(null);
+      setGroqTest(null);
     }
   }, [isOpen, settings]);
 
-  const handleTestKey = async () => {
-    if (!apiKey.trim() || isTestingKey) return;
-    setIsTestingKey(true);
-    setTestResult(null);
-    const result = await testApiKeyConnection(apiKey.trim());
-    setTestResult(result);
-    setIsTestingKey(false);
+  const handleTestGemini = async () => {
+    if (!geminiKey.trim() || testingProvider) return;
+    setTestingProvider('gemini');
+    setGeminiTest(null);
+    const res = await testApiKeyConnection(geminiKey.trim());
+    setGeminiTest(res);
+    setTestingProvider(null);
+  };
+
+  const handleTestOpenRouter = async () => {
+    if (!openRouterKey.trim() || testingProvider) return;
+    setTestingProvider('openrouter');
+    setOpenRouterTest(null);
+    const res = await testOpenRouterConnection(openRouterKey.trim());
+    setOpenRouterTest(res);
+    setTestingProvider(null);
+  };
+
+  const handleTestGroq = async () => {
+    if (!groqKey.trim() || testingProvider) return;
+    setTestingProvider('groq');
+    setGroqTest(null);
+    const res = await testGroqConnection(groqKey.trim());
+    setGroqTest(res);
+    setTestingProvider(null);
   };
 
   if (!isOpen) return null;
@@ -86,7 +123,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
-      geminiApiKey: apiKey.trim(),
+      geminiApiKey: geminiKey.trim(),
+      openRouterApiKey: openRouterKey.trim(),
+      groqApiKey: groqKey.trim(),
       geminiModel: model,
       talyaPhone: normalizedPhone,
       personalContext: context.trim(),
@@ -141,13 +180,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               placeholder="972501234567"
               className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
             />
-            <div className="flex items-center justify-between text-[11px]">
-              <span className={phoneValid ? 'text-[#9A8F88]' : 'text-rose-400'}>
-                {phoneValid
-                  ? 'פורמט בינלאומי ללא + (אפשר גם 050... ויומר אוטומטית)'
-                  : 'נראה שהמספר קצר מדי — הזן מספר מלא כולל קידומת מדינה'}
-              </span>
-            </div>
+            <span className={`text-[11px] ${phoneValid ? 'text-[#9A8F88]' : 'text-rose-400'}`}>
+              {phoneValid
+                ? 'פורמט בינלאומי ללא + (אפשר גם 050... ויומר אוטומטית)'
+                : 'נראה שהמספר קצר מדי — הזן מספר מלא כולל קידומת מדינה'}
+            </span>
             {normalizedPhone && phoneValid && (
               <div className="text-[11px] text-emerald-400/90 font-mono" dir="ltr">
                 wa.me/{normalizedPhone}
@@ -155,100 +192,230 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
-          {/* Gemini API Key */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="settings-api-key"
-                className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]"
-              >
+          {/* Multi-Provider AI Keys Section */}
+          <div className="rounded-2xl bg-white/[0.025] border border-white/[0.07] p-3.5 flex flex-col gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFEA]">
                 <KeyRound className="w-4 h-4 text-[#E7A5AE]" />
-                <span>מפתח Gemini API</span>
-              </label>
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
-              >
-                <span>הוצאת מפתח ב-AI Studio</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+                <span>שרשרת ספקי AI (גיבוי אוטומטי בחינם)</span>
+              </div>
+              <p className="text-[11px] text-[#9A8F88] mt-1 leading-relaxed">
+                האפליקציה מנסה אוטומטית לפי הסדר: <strong className="text-[#F5EFEA]">Gemini ← OpenRouter ← Groq</strong>. אם אחד מגיע למכסה, היא מדלגת מיד למודל חזק בספק הבא במקום לרדת למודל חלש.
+              </p>
             </div>
-            <div className="relative">
-              <input
-                id="settings-api-key"
-                type={showKey ? 'text' : 'password'}
-                dir="ltr"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="AIzaSy..."
-                autoComplete="off"
-                className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 pr-10 text-sm text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
-              />
-              <button
-                type="button"
-                aria-label={showKey ? 'הסתר מפתח' : 'הצג מפתח'}
-                onClick={() => setShowKey((prev) => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
-              >
-                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-            {apiKey.trim() && (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <button
-                    id="test-api-key-btn"
-                    type="button"
-                    onClick={() => void handleTestKey()}
-                    disabled={isTestingKey}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] transition-colors disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-[#E7A5AE]" />
-                    <span>
-                      {isTestingKey ? 'בודק חיבור ומודלים...' : 'בדוק איזה מודל הכי חזק נבחר'}
-                    </span>
-                  </button>
-                  {!testResult && loadDetectedModel(apiKey.trim()) && (
-                    <span className="text-[11px] text-emerald-300/90">
-                      נבחר: {formatModelDisplayName(loadDetectedModel(apiKey.trim()) || undefined)}
-                    </span>
+
+            {/* 1. Gemini API Key */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="settings-api-key" className="text-xs font-medium text-[#F5EFEA]">
+                  1. Google Gemini (עדיפות ראשונה)
+                </label>
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
+                >
+                  <span>מפתח חינמי</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+              <div className="relative">
+                <input
+                  id="settings-api-key"
+                  type={showGemini ? 'text' : 'password'}
+                  dir="ltr"
+                  value={geminiKey}
+                  onChange={(e) => setGeminiKey(e.target.value)}
+                  placeholder="AIzaSy..."
+                  autoComplete="off"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
+                />
+                <button
+                  type="button"
+                  aria-label={showGemini ? 'הסתר מפתח Gemini' : 'הצג מפתח Gemini'}
+                  onClick={() => setShowGemini((prev) => !prev)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
+                >
+                  {showGemini ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              {geminiKey.trim() && (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => void handleTestGemini()}
+                      disabled={Boolean(testingProvider)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
+                      <span>{testingProvider === 'gemini' ? 'בודק...' : 'בדוק Gemini'}</span>
+                    </button>
+                    {!geminiTest && loadDetectedModel(geminiKey.trim()) && (
+                      <span className="text-[11px] text-emerald-300/90">
+                        נבחר: {formatModelDisplayName(loadDetectedModel(geminiKey.trim()) || undefined)}
+                      </span>
+                    )}
+                  </div>
+                  {geminiTest && (
+                    <div
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
+                        geminiTest.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      }`}
+                    >
+                      {geminiTest.ok
+                        ? `מחובר! נבחר: ${formatModelDisplayName(geminiTest.bestModel)}`
+                        : geminiTest.error}
+                    </div>
                   )}
                 </div>
-                {testResult && (
-                  <div
-                    className={`rounded-xl px-3 py-2 text-xs leading-relaxed border ${
-                      testResult.ok
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                    }`}
-                  >
-                    {testResult.ok
-                      ? `מחובר בהצלחה! המודל הכי חזק שנבחר עבור המפתח שלך: ${formatModelDisplayName(testResult.bestModel)}`
-                      : `שגיאה בחיבור: ${testResult.error}`}
-                  </div>
-                )}
+              )}
+            </div>
+
+            {/* 2. OpenRouter API Key (DeepSeek / Qwen / Llama Free) */}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between">
+                <label htmlFor="settings-openrouter-key" className="text-xs font-medium text-[#F5EFEA]">
+                  2. OpenRouter (DeepSeek / Qwen בחינם)
+                </label>
+                <a
+                  href="https://openrouter.ai/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
+                >
+                  <span>מפתח חינמי</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               </div>
-            )}
-            <p className="flex items-start gap-1.5 text-[11px] text-[#9A8F88] leading-relaxed">
+              <div className="relative">
+                <input
+                  id="settings-openrouter-key"
+                  type={showOpenRouter ? 'text' : 'password'}
+                  dir="ltr"
+                  value={openRouterKey}
+                  onChange={(e) => setOpenRouterKey(e.target.value)}
+                  placeholder="sk-or-v1-..."
+                  autoComplete="off"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
+                />
+                <button
+                  type="button"
+                  aria-label={showOpenRouter ? 'הסתר מפתח OpenRouter' : 'הצג מפתח OpenRouter'}
+                  onClick={() => setShowOpenRouter((prev) => !prev)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
+                >
+                  {showOpenRouter ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              {openRouterKey.trim() && (
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleTestOpenRouter()}
+                    disabled={Boolean(testingProvider)}
+                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
+                    <span>{testingProvider === 'openrouter' ? 'בודק...' : 'בדוק OpenRouter'}</span>
+                  </button>
+                  {openRouterTest && (
+                    <div
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
+                        openRouterTest.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      }`}
+                    >
+                      {openRouterTest.ok
+                        ? `מחובר! מודל פעיל: ${formatModelDisplayName(openRouterTest.bestModel)}`
+                        : openRouterTest.error}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Groq API Key (Ultra-Fast Free Backup) */}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between">
+                <label htmlFor="settings-groq-key" className="text-xs font-medium text-[#F5EFEA]">
+                  3. Groq (אלפי בקשות חינם ביום • מהיר)
+                </label>
+                <a
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#E7A5AE] hover:underline"
+                >
+                  <span>מפתח חינמי</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+              <div className="relative">
+                <input
+                  id="settings-groq-key"
+                  type={showGroq ? 'text' : 'password'}
+                  dir="ltr"
+                  value={groqKey}
+                  onChange={(e) => setGroqKey(e.target.value)}
+                  placeholder="gsk_..."
+                  autoComplete="off"
+                  className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3 py-2 pr-9 text-xs text-left text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70"
+                />
+                <button
+                  type="button"
+                  aria-label={showGroq ? 'הסתר מפתח Groq' : 'הצג מפתח Groq'}
+                  onClick={() => setShowGroq((prev) => !prev)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA]"
+                >
+                  {showGroq ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              {groqKey.trim() && (
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleTestGroq()}
+                    disabled={Boolean(testingProvider)}
+                    className="self-start inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] text-[#F5EFEA] disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3 h-3 text-[#E7A5AE]" />
+                    <span>{testingProvider === 'groq' ? 'בודק...' : 'בדוק Groq'}</span>
+                  </button>
+                  {groqTest && (
+                    <div
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] border ${
+                        groqTest.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      }`}
+                    >
+                      {groqTest.ok
+                        ? `מחובר! מודל פעיל: ${formatModelDisplayName(groqTest.bestModel)}`
+                        : groqTest.error}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <p className="flex items-start gap-1.5 text-[11px] text-[#9A8F88] leading-relaxed pt-1">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400/80" />
-              <span>
-                המפתח נשמר אך ורק במכשיר שלך ב-<code className="text-[#F5EFEA]/80">localStorage</code>. ללא מפתח או באופליין, האפליקציה פועלת עם 48 הודעות מקומיות.
-              </span>
+              <span>כל המפתחות נשמרים אך ורק באייפון שלך ב-localStorage ולא עולים לשום שרת.</span>
             </p>
           </div>
 
-          {/* Model Selector */}
+          {/* Gemini Model Preference */}
           <div className="flex flex-col gap-2">
-            <label
-              htmlFor="settings-model"
-              className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]"
-            >
+            <label className="flex items-center gap-2 text-sm font-medium text-[#F5EFEA]">
               <Cpu className="w-4 h-4 text-[#E7A5AE]" />
-              <span>מודל AI</span>
+              <span>עדיפות מודל ב-Gemini</span>
             </label>
-            <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="בחירת מודל AI">
+            <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="בחירת מודל Gemini">
               {MODEL_OPTIONS.map((opt) => {
                 const selected = model === opt.id;
                 return (
@@ -300,14 +467,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <textarea
               id="settings-context"
               rows={3}
-              maxLength={260}
+              maxLength={320}
               value={context}
               onChange={(e) => setContext(e.target.value)}
-              placeholder='למשל: "כינויים: טליוש, יש לנו ילדה בשם נועה, אוהבת אייס קפה בבוקר, טסנו יחד לאיטליה..."'
+              placeholder='למשל: "אנחנו זוג חרדי שומר שבת, כינויים: טליוש, שפה חמה ומכבדת..."'
               className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70 resize-none leading-relaxed"
             />
             <span className="text-[11px] text-[#7F7670] text-left tabular-nums">
-              {context.length}/260
+              {context.length}/320
             </span>
           </div>
 
@@ -326,7 +493,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               maxLength={320}
               value={writingStyle}
               onChange={(e) => setWritingStyle(e.target.value)}
-              placeholder='תאר איך אתה מדבר או הדבק 1–2 הודעות אמיתיות שכתבת לה, למשל: "קורא לה מאמי/טליוש, בלי אימוג׳ים ובלי קיטש, משפטים קצרים וישירים"'
+              placeholder='תאר איך אתה מדבר או הדבק 1–2 הודעות אמיתיות שכתבת לה'
               className="w-full rounded-xl bg-[#0D0F14] border border-white/[0.1] px-3.5 py-2.5 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/70 resize-none leading-relaxed"
             />
             <span className="text-[11px] text-[#7F7670] text-left tabular-nums">
@@ -345,7 +512,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <span>שמור הגדרות</span>
           </button>
 
-          {/* iOS Install Hint (only shown if not yet installed as PWA) */}
+          {/* iOS Install Hint */}
           {!isStandalone && (
             <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3.5 flex items-start gap-2.5">
               <Smartphone className="w-4 h-4 text-[#E7A5AE] shrink-0 mt-0.5" />

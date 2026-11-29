@@ -17,12 +17,10 @@ import {
 } from './storage';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const OPENROUTER_API_BASE = 'https://openrouter.ai/api/v1';
+const GROQ_API_BASE = 'https://api.groq.com/openai/v1';
 
-/**
- * Broad static fallback list ordered from strongest flagship to universally-available free tier,
- * used if listing models fails or as a secondary chain.
- */
-const STATIC_MODEL_FALLBACK = [
+const STATIC_GEMINI_STRONG = [
   'gemini-4-carbon',
   'gemini-4-neon',
   'gemini-4-hydrogen',
@@ -33,7 +31,22 @@ const STATIC_MODEL_FALLBACK = [
   'gemini-3.6-flash',
   'gemini-3-flash-preview',
   'gemini-2.5-flash',
-  'gemini-2.0-flash',
+];
+
+const STATIC_OPENROUTER_FREE = [
+  'deepseek/deepseek-chat-v3-0324:free',
+  'deepseek/deepseek-r1:free',
+  'qwen/qwen3-235b-a22b:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'openrouter/free',
+];
+
+const STATIC_GROQ_MODELS = [
+  'moonshotai/kimi-k2-instruct',
+  'qwen/qwen3-32b',
+  'llama-3.3-70b-versatile',
+  'meta-llama/llama-4-maverick-17b-128e-instruct',
+  'meta-llama/llama-4-scout-17b-16e-instruct',
 ];
 
 const VIBE_PROMPT_MAP: Record<VibeType, string> = {
@@ -70,6 +83,16 @@ export interface ApiTestResult {
   error?: string;
 }
 
+function sanitizeOutput(raw: string): string {
+  return raw
+    // Strip <think>...</think> blocks emitted by reasoning models (DeepSeek R1 / Qwen3)
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim()
+    .replace(/^["״']+|["״']+$/g, '')
+    .replace(/\s*—\s*/g, ', ')
+    .trim();
+}
+
 function getIsraelTimeContext(): { label: string; bucket: string } {
   const now = new Date();
   const ilFormatter = new Intl.DateTimeFormat('en-US', {
@@ -97,17 +120,16 @@ function getIsraelTimeContext(): { label: string; bucket: string } {
   };
   const hebrewDay = dayMap[weekday] ?? '';
 
-  // Special awareness for Motzaei Shabbat & Erev Shabbat
   if (weekday === 'Sat' && hour >= 17) {
     return {
       label: `מוצאי שבת, שעה ${timeStr} (תחילת שבוע חדש אחרי שבת)`,
-      bucket: `motzash`,
+      bucket: 'motzash',
     };
   }
   if (weekday === 'Fri' && hour >= 12) {
     return {
       label: `יום שישי אחר הצהריים / ערב שבת, שעה ${timeStr}`,
-      bucket: `erev-shabbat`,
+      bucket: 'erev-shabbat',
     };
   }
 
@@ -156,9 +178,6 @@ function buildCacheKey(
   ].join('|');
 }
 
-/**
- * Checks local cache synchronously without making any network/API call.
- */
 export function lookupCachedMessage(
   mode: MessageMode,
   vibe: VibeType,
@@ -207,9 +226,10 @@ export function pickFallbackMessage(
   return chosen ? chosen.text : 'טליה שלי, סתם רציתי להגיד לך שאני אוהב אותך המון ❤️';
 }
 
-function scoreModelStrength(id: string): number {
+// ---------- Gemini Discovery & Calls ----------
+
+function scoreGeminiModel(id: string): number {
   const name = id.toLowerCase();
-  // Exclude non-text / specialized models
   if (
     /embed|tts|image|imagen|veo|audio|live|transcribe|robotics|computer|aqa|bison|gecko|learnlm|decision|omni|gemma|vision|nano/i.test(
       name
@@ -219,7 +239,6 @@ function scoreModelStrength(id: string): number {
   }
   if (!name.startsWith('gemini-')) return -1;
 
-  // Prefer flagship / Pro / newest generation
   if (name.includes('gemini-4-carbon')) return 1000;
   if (name.includes('gemini-4-neon')) return 950;
   if (name.includes('gemini-4-argon')) return 920;
@@ -232,17 +251,13 @@ function scoreModelStrength(id: string): number {
   if (name.includes('gemini-3.5-flash') && !name.includes('lite')) return 760;
   if (name.includes('gemini-3-flash') && !name.includes('lite')) return 740;
   if (name.includes('gemini-2.5-flash') && !name.includes('lite')) return 700;
-  if (name.includes('gemini-2.0-flash') && !name.includes('lite')) return 600;
-  if (name.includes('flash-lite')) return 400;
+  if (name.includes('gemini-2.0-flash') && !name.includes('lite')) return 550;
+  if (name.includes('flash-lite')) return 300;
   if (name.includes('pro')) return 650;
   if (name.includes('flash')) return 500;
   return 100;
 }
 
-/**
- * Queries Google's free ListModels endpoint for this exact API key and ranks
- * all available text-generation Gemini models from strongest to fastest.
- */
 export async function discoverModelsForKey(apiKey: string): Promise<{
   models: string[];
   error?: string;
@@ -267,12 +282,11 @@ export async function discoverModelsForKey(apiKey: string): Promise<{
           m.supportedGenerationMethods.includes('generateContent')
       )
       .map((m) => m.name!.replace(/^models\//, ''))
-      .map((id) => ({ id, score: scoreModelStrength(id) }))
+      .map((id) => ({ id, score: scoreGeminiModel(id) }))
       .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((item) => item.id);
 
-    // Deduplicate while keeping order
     return { models: Array.from(new Set(ranked)) };
   } catch (err) {
     return {
@@ -282,10 +296,205 @@ export async function discoverModelsForKey(apiKey: string): Promise<{
   }
 }
 
+async function callSingleGeminiModel(
+  modelId: string,
+  apiKey: string,
+  systemInstruction: string,
+  userPrompt: string,
+  mode: MessageMode
+): Promise<{ text?: string; status: number; errorMessage?: string }> {
+  const cleanModel = modelId.replace(/^models\//, '');
+  const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        maxOutputTokens: mode === 'letter' ? 2048 : 1024,
+      },
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    return {
+      status: response.status,
+      errorMessage: data?.error?.message || `HTTP ${response.status}`,
+    };
+  }
+
+  const rawText: string | undefined = data?.candidates?.[0]?.content?.parts
+    ?.filter((p: { thought?: boolean; text?: string }) => !p.thought && typeof p.text === 'string')
+    .map((p: { text?: string }) => p.text ?? '')
+    .join('');
+
+  return { text: rawText ? sanitizeOutput(rawText) : undefined, status: response.status };
+}
+
+// ---------- OpenRouter (Free Models: DeepSeek, Qwen, Llama, Mistral) ----------
+
+function scoreOpenRouterFreeModel(id: string): number {
+  const name = id.toLowerCase();
+  if (!name.endsWith(':free') && name !== 'openrouter/free') return -1;
+  if (/vision|vl-|embed|image|audio|guard|whisper|coder/i.test(name)) return -1;
+
+  if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 1000;
+  if (name.includes('deepseek-r1') && !name.includes('distill')) return 960;
+  if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b') || name.includes('qwen3-32b')) {
+    return 940;
+  }
+  if (name.includes('gemini-2.5-pro') || name.includes('gemini-2.5-flash')) return 920;
+  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 900;
+  if (name.includes('mistral-small') || name.includes('mistral-large')) return 850;
+  if (name.includes('deepseek')) return 820;
+  if (name.includes('qwen')) return 800;
+  if (name.includes('gemma-3-27b')) return 780;
+  if (name === 'openrouter/free') return 700;
+  return 400;
+}
+
+async function discoverOpenRouterFreeModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(`${OPENROUTER_API_BASE}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) return [...STATIC_OPENROUTER_FREE];
+    const data = await res.json().catch(() => null);
+    const list: Array<{ id?: string }> = Array.isArray(data?.data) ? data.data : [];
+
+    const ranked = list
+      .map((m) => m.id || '')
+      .map((id) => ({ id, score: scoreOpenRouterFreeModel(id) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.id);
+
+    return Array.from(new Set([...ranked.slice(0, 6), 'openrouter/free', ...STATIC_OPENROUTER_FREE]));
+  } catch {
+    return [...STATIC_OPENROUTER_FREE];
+  }
+}
+
+async function callOpenRouterModel(
+  modelId: string,
+  apiKey: string,
+  systemInstruction: string,
+  userPrompt: string,
+  mode: MessageMode
+): Promise<{ text?: string; status: number; errorMessage?: string }> {
+  const response = await fetch(`${OPENROUTER_API_BASE}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://letalya.app',
+      'X-Title': 'Letalya',
+    },
+    body: JSON.stringify({
+      model: modelId,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userPrompt },
+      ],
+      max_tokens: mode === 'letter' ? 1200 : 400,
+      temperature: 0.85,
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    return {
+      status: response.status,
+      errorMessage: data?.error?.message || `HTTP ${response.status}`,
+    };
+  }
+
+  const rawText: string | undefined = data?.choices?.[0]?.message?.content;
+  return { text: rawText ? sanitizeOutput(rawText) : undefined, status: response.status };
+}
+
+// ---------- Groq (Ultra-Fast Generous Free Tier: Kimi K2, Qwen, Llama 70B) ----------
+
+function scoreGroqModel(id: string): number {
+  const name = id.toLowerCase();
+  if (/whisper|tts|guard|embed|distil|playai|orpheus|compound/i.test(name)) return -1;
+
+  if (name.includes('kimi-k2')) return 1000;
+  if (name.includes('qwen3-32b') || name.includes('qwen-qwq')) return 950;
+  if (name.includes('llama-4-maverick')) return 930;
+  if (name.includes('llama-3.3-70b')) return 900;
+  if (name.includes('llama-4-scout')) return 860;
+  if (name.includes('deepseek')) return 840;
+  if (name.includes('llama-3.1-8b')) return 500;
+  return 300;
+}
+
+async function discoverGroqModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(`${GROQ_API_BASE}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) return [...STATIC_GROQ_MODELS];
+    const data = await res.json().catch(() => null);
+    const list: Array<{ id?: string }> = Array.isArray(data?.data) ? data.data : [];
+
+    const ranked = list
+      .map((m) => m.id || '')
+      .map((id) => ({ id, score: scoreGroqModel(id) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.id);
+
+    return Array.from(new Set([...ranked.slice(0, 5), ...STATIC_GROQ_MODELS]));
+  } catch {
+    return [...STATIC_GROQ_MODELS];
+  }
+}
+
+async function callGroqModel(
+  modelId: string,
+  apiKey: string,
+  systemInstruction: string,
+  userPrompt: string,
+  mode: MessageMode
+): Promise<{ text?: string; status: number; errorMessage?: string }> {
+  const response = await fetch(`${GROQ_API_BASE}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: modelId,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userPrompt },
+      ],
+      max_tokens: mode === 'letter' ? 1200 : 400,
+      temperature: 0.85,
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    return {
+      status: response.status,
+      errorMessage: data?.error?.message || `HTTP ${response.status}`,
+    };
+  }
+
+  const rawText: string | undefined = data?.choices?.[0]?.message?.content;
+  return { text: rawText ? sanitizeOutput(rawText) : undefined, status: response.status };
+}
+
+// ---------- Connection Testers (for Settings UI) ----------
+
 export async function testApiKeyConnection(apiKey: string): Promise<ApiTestResult> {
   const cleanKey = apiKey.trim();
   if (!cleanKey) {
-    return { ok: false, availableModels: [], error: 'לא הוזן מפתח API' };
+    return { ok: false, availableModels: [], error: 'לא הוזן מפתח Gemini' };
   }
 
   const { models, error } = await discoverModelsForKey(cleanKey);
@@ -297,9 +506,8 @@ export async function testApiKeyConnection(apiKey: string): Promise<ApiTestResul
     };
   }
 
-  // Test the top candidate(s) with a tiny generation ping to confirm actual quota/access
   for (const modelId of models.slice(0, 5)) {
-    const { text, status, errorMessage } = await callSingleModel(
+    const { text, status, errorMessage } = await callSingleGeminiModel(
       modelId,
       cleanKey,
       'ענה במילה אחת בעברית.',
@@ -308,25 +516,95 @@ export async function testApiKeyConnection(apiKey: string): Promise<ApiTestResul
     );
     if (text) {
       saveDetectedModel(cleanKey, modelId);
-      return {
-        ok: true,
-        bestModel: modelId,
-        availableModels: models.slice(0, 6),
-      };
+      return { ok: true, bestModel: modelId, availableModels: models.slice(0, 6) };
     }
-    if (status === 401 || status === 400) {
-      if (errorMessage && /api key/i.test(errorMessage)) {
-        return { ok: false, availableModels: [], error: 'מפתח ה-API לא תקין' };
-      }
+    if ((status === 401 || status === 400) && errorMessage && /api key/i.test(errorMessage)) {
+      return { ok: false, availableModels: [], error: 'מפתח Gemini לא תקין' };
     }
   }
 
   return {
     ok: false,
     availableModels: models.slice(0, 6),
-    error: 'המפתח תקין אבל כל המודלים החזירו שגיאת מכסה/הרשאה כרגע',
+    error: 'המפתח תקין אבל המודלים במכסה מלאה כרגע',
   };
 }
+
+export async function testOpenRouterConnection(apiKey: string): Promise<ApiTestResult> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { ok: false, availableModels: [], error: 'לא הוזן מפתח OpenRouter' };
+  }
+
+  const models = await discoverOpenRouterFreeModels(cleanKey);
+  for (const modelId of models.slice(0, 4)) {
+    const { text, status, errorMessage } = await callOpenRouterModel(
+      modelId,
+      cleanKey,
+      'ענה במילה אחת בעברית.',
+      'אמור שלום',
+      'pulse'
+    );
+    if (text) {
+      return {
+        ok: true,
+        bestModel: `openrouter:${modelId}`,
+        availableModels: models.slice(0, 5),
+      };
+    }
+    if (status === 401 || status === 403) {
+      return { ok: false, availableModels: [], error: 'מפתח OpenRouter לא תקין' };
+    }
+    if (errorMessage && /invalid|unauthorized/i.test(errorMessage)) {
+      return { ok: false, availableModels: [], error: errorMessage };
+    }
+  }
+
+  return {
+    ok: false,
+    availableModels: models.slice(0, 5),
+    error: 'OpenRouter עמוס זמנית כרגע — נסה שוב בעוד דקה',
+  };
+}
+
+export async function testGroqConnection(apiKey: string): Promise<ApiTestResult> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { ok: false, availableModels: [], error: 'לא הוזן מפתח Groq' };
+  }
+
+  const models = await discoverGroqModels(cleanKey);
+  for (const modelId of models.slice(0, 4)) {
+    const { text, status, errorMessage } = await callGroqModel(
+      modelId,
+      cleanKey,
+      'ענה במילה אחת בעברית.',
+      'אמור שלום',
+      'pulse'
+    );
+    if (text) {
+      return {
+        ok: true,
+        bestModel: `groq:${modelId}`,
+        availableModels: models.slice(0, 5),
+      };
+    }
+    if (status === 401 || status === 403) {
+      return { ok: false, availableModels: [], error: 'מפתח Groq לא תקין' };
+    }
+    if (errorMessage && /invalid|unauthorized/i.test(errorMessage)) {
+      return { ok: false, availableModels: [], error: errorMessage };
+    }
+  }
+
+  return {
+    ok: false,
+    availableModels: models.slice(0, 5),
+    error: 'לא הצלחנו להתחבר ל-Groq כרגע',
+  };
+}
+
+// ---------- Prompts ----------
 
 function buildSystemInstruction(writingStyle: string, personalContext: string): string {
   const rules = [
@@ -403,56 +681,7 @@ function buildUserPrompt(
   return parts.join('\n');
 }
 
-async function callSingleModel(
-  modelId: string,
-  apiKey: string,
-  systemInstruction: string,
-  userPrompt: string,
-  mode: MessageMode
-): Promise<{ text?: string; status: number; errorMessage?: string }> {
-  const cleanModel = modelId.replace(/^models\//, '');
-  const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemInstruction }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: userPrompt }],
-        },
-      ],
-      generationConfig: {
-        maxOutputTokens: mode === 'letter' ? 2048 : 1024,
-      },
-    }),
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    return {
-      status: response.status,
-      errorMessage: data?.error?.message || `HTTP ${response.status}`,
-    };
-  }
-
-  const generatedText: string | undefined =
-    data?.candidates?.[0]?.content?.parts
-      ?.filter((p: { thought?: boolean; text?: string }) => !p.thought && typeof p.text === 'string')
-      .map((p: { text?: string }) => p.text ?? '')
-      .join('')
-      .trim()
-      // Safety strip of any accidental em-dash
-      .replace(/\s*—\s*/g, ', ');
-
-  return { text: generatedText, status: response.status };
-}
+// ---------- Multi-Provider Smart Waterfall ----------
 
 export async function generateLoveMessage(options: GenerateOptions): Promise<GenerationResult> {
   const {
@@ -465,7 +694,10 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     excludeText,
   } = options;
 
-  const apiKey = settings.geminiApiKey.trim();
+  const geminiKey = settings.geminiApiKey.trim();
+  const openRouterKey = (settings.openRouterApiKey ?? '').trim();
+  const groqKey = (settings.groqApiKey ?? '').trim();
+  const hasSecondaryProviders = Boolean(openRouterKey || groqKey);
   const modelChoice = settings.geminiModel ?? 'auto';
   const writingStyle = settings.writingStyle ?? '';
 
@@ -478,8 +710,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     };
   }
 
-  // 2. Missing API key -> seamless local curated bank
-  if (!apiKey) {
+  // 2. No AI keys configured at all -> seamless local curated bank
+  if (!geminiKey && !openRouterKey && !groqKey) {
     return {
       text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
       source: 'fallback',
@@ -489,7 +721,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
   const timeContext = getIsraelTimeContext();
 
-  // 3. Local cache hit (skipped when user explicitly clicks Regenerate)
+  // 3. Local cache hit (skipped when user explicitly clicks Generate / Regenerate)
   const cacheKey = buildCacheKey(
     modelChoice,
     mode,
@@ -512,36 +744,6 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     }
   }
 
-  // 4. Build candidate list dynamically from the user's real API key
-  let candidates: string[] = [];
-
-  if (modelChoice !== 'auto') {
-    candidates.push(modelChoice);
-  } else {
-    const cachedBest = loadDetectedModel(apiKey);
-    if (cachedBest) {
-      candidates.push(cachedBest);
-    }
-  }
-
-  // Discover live models enabled for this API key (zero quota cost)
-  if (candidates.length === 0 || modelChoice === 'auto') {
-    const { models: discovered, error: listError } = await discoverModelsForKey(apiKey);
-    if (discovered.length > 0) {
-      candidates = Array.from(new Set([...candidates, ...discovered]));
-    } else if (listError && /api key|invalid|permission/i.test(listError)) {
-      return {
-        text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
-        source: 'fallback',
-        fallbackReason: 'error',
-        errorDetail: 'מפתח ה-API לא תקין — בדוק אותו בהגדרות',
-      };
-    }
-  }
-
-  // Append broad static fallbacks just in case
-  candidates = Array.from(new Set([...candidates, ...STATIC_MODEL_FALLBACK]));
-
   const systemInstruction = buildSystemInstruction(writingStyle, settings.personalContext);
   const userPrompt = buildUserPrompt(
     mode,
@@ -554,66 +756,130 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
   let sawQuotaLimit = false;
   let lastError = '';
 
-  for (const modelId of candidates.slice(0, 8)) {
-    try {
-      const { text, status, errorMessage } = await callSingleModel(
-        modelId,
-        apiKey,
-        systemInstruction,
-        userPrompt,
-        mode
-      );
+  // ---- STAGE 1: Google Gemini (Strong Models First) ----
+  if (geminiKey) {
+    let candidates: string[] = [];
+    if (modelChoice !== 'auto') {
+      candidates.push(modelChoice);
+    } else {
+      const cachedBest = loadDetectedModel(geminiKey);
+      if (cachedBest) candidates.push(cachedBest);
+    }
 
-      if (text) {
-        if (modelChoice === 'auto') {
-          saveDetectedModel(apiKey, modelId);
+    if (candidates.length === 0 || modelChoice === 'auto') {
+      const { models: discovered } = await discoverModelsForKey(geminiKey);
+      if (discovered.length > 0) {
+        candidates = Array.from(new Set([...candidates, ...discovered]));
+      }
+    }
+
+    candidates = Array.from(new Set([...candidates, ...STATIC_GEMINI_STRONG]));
+
+    // If user also has OpenRouter or Groq, skip weak Flash-Lite / 2.0 models and jump straight to stronger providers!
+    if (hasSecondaryProviders) {
+      candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
+    }
+
+    for (const modelId of candidates.slice(0, hasSecondaryProviders ? 4 : 7)) {
+      try {
+        const { text, status, errorMessage } = await callSingleGeminiModel(
+          modelId,
+          geminiKey,
+          systemInstruction,
+          userPrompt,
+          mode
+        );
+
+        if (text) {
+          if (modelChoice === 'auto') saveDetectedModel(geminiKey, modelId);
+          setCachedGeneration(cacheKey, text, modelId);
+          return { text, source: 'ai', modelUsed: modelId, fallbackReason: null };
         }
-        setCachedGeneration(cacheKey, text, modelId);
-        return {
-          text,
-          source: 'ai',
-          modelUsed: modelId,
-          fallbackReason: null,
-        };
-      }
 
-      if (errorMessage) {
-        lastError = errorMessage;
+        if (errorMessage) lastError = errorMessage;
+        if (status === 429) {
+          sawQuotaLimit = true;
+          continue;
+        }
+        if (status === 401 || (status === 400 && errorMessage && /api key/i.test(errorMessage))) {
+          lastError = 'מפתח Gemini לא תקין';
+          break;
+        }
+      } catch {
+        break;
       }
-
-      if (status === 429) {
-        sawQuotaLimit = true;
-        continue;
-      }
-
-      if (status === 400 && errorMessage && /api key/i.test(errorMessage)) {
-        return {
-          text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
-          source: 'fallback',
-          fallbackReason: 'error',
-          errorDetail: 'מפתח ה-API לא תקין — בדוק שהעתקת אותו במלואו',
-        };
-      }
-
-      if (status === 401) {
-        return {
-          text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
-          source: 'fallback',
-          fallbackReason: 'error',
-          errorDetail: 'מפתח ה-API נדחה (401)',
-        };
-      }
-
-      // 400 / 403 / 404 -> model not enabled on this key, try next strongest
-      if (status === 400 || status === 403 || status === 404) {
-        continue;
-      }
-    } catch {
-      lastError = 'שגיאת רשת בחיבור ל-Gemini';
-      break;
     }
   }
 
+  // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Qwen, Llama, Mistral) ----
+  if (openRouterKey) {
+    const orModels = await discoverOpenRouterFreeModels(openRouterKey);
+    for (const modelId of orModels.slice(0, 4)) {
+      try {
+        const { text, status, errorMessage } = await callOpenRouterModel(
+          modelId,
+          openRouterKey,
+          systemInstruction,
+          userPrompt,
+          mode
+        );
+
+        if (text) {
+          const tagged = `openrouter:${modelId}`;
+          setCachedGeneration(cacheKey, text, tagged);
+          return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+        }
+
+        if (errorMessage) lastError = errorMessage;
+        if (status === 429) {
+          sawQuotaLimit = true;
+          continue;
+        }
+        if (status === 401 || status === 403) {
+          lastError = 'מפתח OpenRouter לא תקין';
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+  }
+
+  // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Kimi K2, Qwen, Llama 70B) ----
+  if (groqKey) {
+    const groqModels = await discoverGroqModels(groqKey);
+    for (const modelId of groqModels.slice(0, 4)) {
+      try {
+        const { text, status, errorMessage } = await callGroqModel(
+          modelId,
+          groqKey,
+          systemInstruction,
+          userPrompt,
+          mode
+        );
+
+        if (text) {
+          const tagged = `groq:${modelId}`;
+          setCachedGeneration(cacheKey, text, tagged);
+          return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+        }
+
+        if (errorMessage) lastError = errorMessage;
+        if (status === 429) {
+          sawQuotaLimit = true;
+          continue;
+        }
+        if (status === 401 || status === 403) {
+          lastError = 'מפתח Groq לא תקין';
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+  }
+
+  // ---- STAGE 4: Curated Local Hebrew Bank ----
   return {
     text: pickFallbackMessage(mode, vibe, recentHistory, excludeText),
     source: 'fallback',
