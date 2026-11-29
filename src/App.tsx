@@ -225,6 +225,15 @@ export function App() {
     const nextHistory = addSentMessage(entry);
     setHistory(nextHistory);
 
+    // Clear the one-time personal note so it doesn't leak into the next message
+    if (draft.personalNote.trim()) {
+      setDraft((prev) => ({
+        ...prev,
+        personalNote: '',
+        updatedAt: Date.now(),
+      }));
+    }
+
     const url = buildWhatsAppUrl(settings.talyaPhone, cleanText);
     showToast(
       settings.talyaPhone
