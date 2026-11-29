@@ -3,7 +3,6 @@ import {
   Check,
   Copy,
   Edit3,
-  Heart,
   RefreshCw,
   Sparkles,
   WifiOff,
@@ -64,24 +63,24 @@ function getSourceBadge(
   modelUsed?: string
 ) {
   if (source === 'edited') {
-    return { label: 'נערך ידנית', tone: 'text-[#E7A5AE] bg-[#9E2A3B]/20' };
+    return { label: 'נערך ידנית', tone: 'text-white/80 bg-[#2C2C2E]' };
   }
   if (source === 'ai') {
     return {
       label: formatModelDisplayName(modelUsed),
-      tone: 'text-[#F0C8B8] bg-[#9E2A3B]/25',
+      tone: 'text-white bg-[#2C2C2E]',
     };
   }
   if (fallbackReason === 'quota') {
-    return { label: 'מכסת AI מלאה • מאגר מקומי', tone: 'text-amber-300/90 bg-amber-500/10' };
+    return { label: 'מכסת AI מלאה • מאגר מקומי', tone: 'text-amber-400 bg-amber-500/15' };
   }
   if (fallbackReason === 'offline') {
-    return { label: 'אופליין • מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
+    return { label: 'אופליין • מאגר מקומי', tone: 'text-[#8E8E93] bg-[#2C2C2E]' };
   }
   if (fallbackReason === 'error') {
-    return { label: 'שגיאת API • מאגר מקומי', tone: 'text-rose-300/90 bg-rose-500/15' };
+    return { label: 'שגיאת API • מאגר מקומי', tone: 'text-red-400 bg-red-500/15' };
   }
-  return { label: 'מאגר מקומי', tone: 'text-[#BEB3AB] bg-white/5' };
+  return { label: 'מאגר מקומי', tone: 'text-[#8E8E93] bg-[#2C2C2E]' };
 }
 
 export const ComposeView: React.FC<ComposeViewProps> = ({
@@ -111,12 +110,11 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-resize inline editor cleanly
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const minHeight = mode === 'letter' ? 210 : 96;
+    const minHeight = mode === 'letter' ? 200 : 96;
     el.style.height = `${Math.max(el.scrollHeight, minHeight)}px`;
   }, [text, mode]);
 
@@ -124,12 +122,12 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   const badge = getSourceBadge(source, fallbackReason, modelUsed);
 
   return (
-    <div className="flex flex-col gap-4 pb-6 animate-fade-up">
-      {/* Mode Segmented Control */}
+    <div className="flex flex-col gap-3.5 pb-6 animate-fade-up">
+      {/* Native iOS Segmented Control */}
       <div
         role="tablist"
         aria-label="סוג הודעה"
-        className="glass-card rounded-2xl p-1.5 grid grid-cols-2 gap-1.5"
+        className="rounded-xl bg-[#1C1C1E] p-1 grid grid-cols-2 gap-1"
       >
         {(['letter', 'pulse'] as MessageMode[]).map((itemMode) => {
           const active = mode === itemMode;
@@ -141,70 +139,60 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => onModeChange(itemMode)}
-              className={`relative rounded-xl px-3 py-2.5 text-center transition-all duration-200 active:scale-[0.98] ${
+              className={`rounded-[9px] py-2 px-3 text-center transition-all duration-150 active:scale-[0.98] ${
                 active
-                  ? 'bg-[#8E2336] text-[#F5EFEA] shadow-[0_6px_18px_-6px_rgba(142,35,54,0.8)]'
-                  : 'text-[#BEB3AB] hover:text-[#F5EFEA] hover:bg-white/[0.03]'
+                  ? 'bg-[#3A3A3C] text-white shadow-sm'
+                  : 'text-[#8E8E93] hover:text-white'
               }`}
             >
-              <div className="text-[15px] font-semibold leading-tight">
+              <div className="text-[14px] font-semibold leading-tight">
                 {MODE_LABELS[itemMode].title}
-              </div>
-              <div
-                className={`text-[11px] mt-0.5 leading-tight ${
-                  active ? 'text-[#F5EFEA]/80' : 'text-[#7F7670]'
-                }`}
-              >
-                {MODE_LABELS[itemMode].subtitle}
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Vibe / Context Selector */}
+      {/* Compact Native iOS Vibe Pill Strip */}
       <section aria-label="אווירת ההודעה" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-medium text-[#BEB3AB]">אווירה וסגנון</span>
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-xs font-medium text-[#8E8E93]">סגנון</span>
           {!hasApiKey && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[11px] text-[#E7A5AE] hover:text-[#F5EFEA] transition-colors"
+              className="text-xs text-[#0A84FF] hover:underline"
             >
-              חבר Gemini AI בהגדרות ←
+              חבר AI בהגדרות
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {VIBE_OPTIONS.map((opt, idx) => {
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {VIBE_OPTIONS.map((opt) => {
             const active = vibe === opt.id;
-            const spanFull = VIBE_OPTIONS.length % 2 === 1 && idx === VIBE_OPTIONS.length - 1;
             return (
               <button
                 key={opt.id}
                 id={`vibe-btn-${opt.id}`}
                 type="button"
                 onClick={() => onVibeChange(opt.id)}
-                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] border ${
-                  spanFull ? 'col-span-2' : ''
-                } ${
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-95 ${
                   active
-                    ? 'bg-[#9E2A3B]/25 border-[#C7475D]/50 text-[#F5EFEA] shadow-sm'
-                    : 'bg-[#171B25]/70 border-white/[0.06] text-[#BEB3AB] hover:border-white/15 hover:text-[#F5EFEA]'
+                    ? 'bg-white text-black font-semibold'
+                    : 'bg-[#1C1C1E] text-[#EBEBF5]/80 hover:bg-[#2C2C2E]'
                 }`}
               >
-                <span aria-hidden="true" className="text-base leading-none">
+                <span aria-hidden="true" className="text-sm leading-none">
                   {opt.emoji}
                 </span>
-                <span>{opt.label}</span>
+                <span>{opt.id === 'edgy' ? 'רומנטי עם עוקץ' : opt.label}</span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Optional Personal Note Input */}
+      {/* Native iOS Input for One-Time Context */}
       <section aria-label="הקשר אישי להיום" className="flex flex-col gap-2">
         <div className="relative">
           <input
@@ -218,31 +206,31 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
                 onGenerate(true);
               }
             }}
-            placeholder='הערה אישית לשילוב (אופציונלי, למשל: "היה לה יום עמוס")'
+            placeholder='הערה חד-פעמית לשילוב (למשל: "היה לה יום עמוס")'
             maxLength={120}
-            className="w-full rounded-xl bg-[#151821]/85 border border-white/[0.08] px-3.5 py-2.5 pl-9 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors"
+            className="w-full rounded-xl bg-[#1C1C1E] px-3.5 py-2.5 pl-9 text-[14px] text-white placeholder:text-[#636366] focus:outline-none focus:ring-1 focus:ring-white/25 transition-all"
           />
           {personalNote && (
             <button
               type="button"
               aria-label="נקה הערה אישית"
               onClick={() => onPersonalNoteChange('')}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA] transition-colors"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] hover:text-white"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {QUICK_NOTES.map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => onPersonalNoteChange(personalNote === chip ? '' : chip)}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-all active:scale-95 border ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-all active:scale-95 ${
                 personalNote === chip
-                  ? 'bg-[#9E2A3B]/30 border-[#C7475D]/50 text-[#F5EFEA]'
-                  : 'bg-white/[0.03] border-white/[0.06] text-[#9A8F88] hover:text-[#F5EFEA]'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-[#1C1C1E] text-[#8E8E93] hover:text-white'
               }`}
             >
               {chip}
@@ -251,18 +239,18 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
         </div>
       </section>
 
-      {/* Main Message Card (Editable Inline) */}
-      <section aria-label="תוכן ההודעה" className="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+      {/* Apple Notes-Style Message Card */}
+      <section aria-label="תוכן ההודעה" className="ios-card rounded-2xl p-4 flex flex-col gap-3">
         {/* Card Header Bar */}
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
           <div className="flex items-center gap-2 min-w-0">
             {isGenerating ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-[#F0C8B8] bg-[#9E2A3B]/30 border border-[#C7475D]/35">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-white bg-[#2C2C2E]">
                 <Sparkles className="w-3 h-3 shrink-0 animate-pulse" />
                 <span>{activeModelLabel || expectedModelLabel}</span>
               </span>
             ) : needsGeneration ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-[#E7A5AE] bg-[#9E2A3B]/20 border border-[#C7475D]/30">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate text-white bg-[#2C2C2E]">
                 <Sparkles className="w-3 h-3 shrink-0" />
                 <span>יכתוב עם: {expectedModelLabel}</span>
               </span>
@@ -272,10 +260,8 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
               >
                 {fallbackReason === 'offline' ? (
                   <WifiOff className="w-3 h-3 shrink-0" />
-                ) : source === 'ai' ? (
-                  <Sparkles className="w-3 h-3 shrink-0" />
                 ) : (
-                  <Heart className="w-3 h-3 shrink-0" />
+                  <Sparkles className="w-3 h-3 shrink-0" />
                 )}
                 <span>{badge.label}</span>
               </span>
@@ -283,7 +269,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-[11px] text-[#7F7670] tabular-nums">
+            <span className="text-[11px] text-[#636366] tabular-nums">
               {words} {words === 1 ? 'מילה' : 'מילים'}
             </span>
             <button
@@ -291,13 +277,13 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
               type="button"
               onClick={onCopy}
               disabled={!text.trim() || isGenerating}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#BEB3AB] hover:text-[#F5EFEA] hover:bg-white/[0.06] transition-all active:scale-95 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#8E8E93] hover:text-white hover:bg-[#2C2C2E] transition-all active:scale-95 disabled:opacity-40"
               title="העתק טקסט"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">הועתק</span>
+                  <Check className="w-3.5 h-3.5 text-[#30D158]" />
+                  <span className="text-[#30D158]">הועתק</span>
                 </>
               ) : (
                 <>
@@ -311,12 +297,12 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
 
         {/* Optional API Error Diagnostic */}
         {errorDetail && !isGenerating && (
-          <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-[11px] text-rose-200/90 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-red-500/10 border border-red-500/20 px-3 py-2 text-[11px] text-red-300 flex items-center justify-between gap-2">
             <span>{errorDetail}</span>
             <button
               type="button"
               onClick={onOpenSettings}
-              className="shrink-0 underline text-rose-200 hover:text-white"
+              className="shrink-0 underline text-red-200 hover:text-white"
             >
               בדוק בהגדרות
             </button>
@@ -326,19 +312,19 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
         {/* Message Body / Loading Skeleton */}
         {isGenerating ? (
           <div className="py-3 flex flex-col gap-3" aria-live="polite" aria-busy="true">
-            <div className="h-4 w-28 rounded-full shimmer-bar" />
-            <div className="h-4 w-full rounded-full shimmer-bar" />
-            <div className="h-4 w-[92%] rounded-full shimmer-bar" />
+            <div className="h-3.5 w-24 rounded-full shimmer-bar" />
+            <div className="h-3.5 w-full rounded-full shimmer-bar" />
+            <div className="h-3.5 w-[90%] rounded-full shimmer-bar" />
             {mode === 'letter' && (
               <>
-                <div className="h-4 w-[84%] rounded-full shimmer-bar" />
+                <div className="h-3.5 w-[82%] rounded-full shimmer-bar" />
                 <div className="h-2" />
-                <div className="h-4 w-full rounded-full shimmer-bar" />
-                <div className="h-4 w-[88%] rounded-full shimmer-bar" />
-                <div className="h-4 w-[65%] rounded-full shimmer-bar" />
+                <div className="h-3.5 w-full rounded-full shimmer-bar" />
+                <div className="h-3.5 w-[86%] rounded-full shimmer-bar" />
+                <div className="h-3.5 w-[60%] rounded-full shimmer-bar" />
               </>
             )}
-            <p className="text-xs text-[#E7A5AE]/90 pt-1">
+            <p className="text-xs text-[#8E8E93] pt-1">
               {generatingStatus || `כותב עם ${expectedModelLabel}...`}
             </p>
           </div>
@@ -349,32 +335,28 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
               ref={textareaRef}
               value={text}
               onChange={(e) => onTextChange(e.target.value)}
-              placeholder="לחץ על 'נסח מחדש' כדי ליצור הודעה לטליה, או כתוב כאן ישירות..."
-              className={`w-full resize-none bg-transparent text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none leading-relaxed ${
-                mode === 'letter'
-                  ? 'font-editorial text-[19px] leading-[1.72]'
-                  : 'text-[17px] leading-[1.65]'
-              }`}
+              placeholder="לחץ על 'כתוב' כדי ליצור הודעה, או כתוב כאן ישירות..."
+              className="w-full resize-none bg-transparent text-white placeholder:text-[#636366] focus:outline-none text-[16.5px] leading-[1.68]"
             />
-            <div className="flex items-center justify-end gap-1 pt-1 text-[11px] text-[#7F7670]">
+            <div className="flex items-center justify-end gap-1 pt-1 text-[11px] text-[#636366]">
               <Edit3 className="w-3 h-3" />
-              <span>ניתן לערוך את הטקסט ישירות לפני השליחה</span>
+              <span>עריכה חופשית</span>
             </div>
           </div>
         )}
       </section>
 
-      {/* Primary Thumb-Zone Action Bar */}
-      <div className="grid grid-cols-5 gap-2.5 pt-1">
+      {/* Primary Thumb-Zone Action Row */}
+      <div className="grid grid-cols-5 gap-2.5 pt-0.5">
         <button
           id="regenerate-btn"
           type="button"
           onClick={() => onGenerate(true)}
           disabled={isGenerating}
-          className={`col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-3 text-sm font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-60 ${
+          className={`col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-3 text-[14px] font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-50 ${
             needsGeneration
-              ? 'bg-[#8E2336] hover:bg-[#A82D42] text-[#F5EFEA] shadow-[0_8px_22px_-6px_rgba(142,35,54,0.85)] border border-[#C7475D]/50'
-              : 'bg-[#1A1E2A] hover:bg-[#222736] border border-white/[0.09] text-[#F5EFEA]'
+              ? 'bg-white text-black hover:bg-white/90'
+              : 'bg-[#1C1C1E] hover:bg-[#2C2C2E] text-white border border-white/[0.09]'
           }`}
         >
           {needsGeneration && !isGenerating ? (
@@ -392,7 +374,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           type="button"
           onClick={onSendWhatsApp}
           disabled={isGenerating || !text.trim()}
-          className="col-span-3 flex items-center justify-center gap-2.5 rounded-2xl py-3.5 px-4 bg-[#1E8E5A] hover:bg-[#22A065] text-white text-[15px] font-semibold shadow-[0_10px_24px_-8px_rgba(30,142,90,0.65)] transition-all duration-150 active:scale-[0.97] disabled:opacity-45"
+          className="col-span-3 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-4 bg-[#25D366] hover:bg-[#22C35E] text-black text-[15px] font-bold transition-all duration-150 active:scale-[0.97] disabled:opacity-40"
         >
           <svg
             viewBox="0 0 24 24"

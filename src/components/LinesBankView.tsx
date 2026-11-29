@@ -62,7 +62,6 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
   const [confirmResendId, setConfirmResendId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
-  // Map normalized sentence text -> most recent sent timestamp
   const sentMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of history) {
@@ -134,14 +133,14 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
   );
 
   return (
-    <div className="flex flex-col gap-4 pb-6 animate-fade-up">
-      {/* Summary & Quick Controls Header */}
-      <section aria-label="סיכום משפטים מוכנים" className="glass-card rounded-3xl p-4 flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5 pb-6 animate-fade-up">
+      {/* Native iOS Summary Card */}
+      <section aria-label="סיכום משפטים מוכנים" className="ios-card rounded-2xl p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[#F5EFEA]">משפטים מוכנים לשליחה</h2>
-            <p className="text-xs text-[#9A8F88] mt-0.5">
-              נשלחו {totalSentCount} מתוך {allLines.length} • ללא שימוש ב-AI
+            <h2 className="text-[15px] font-semibold text-white">משפטים מוכנים</h2>
+            <p className="text-xs text-[#8E8E93] mt-0.5 tabular-nums">
+              נשלחו {totalSentCount} מתוך {allLines.length} • {remainingInView} פנויים
             </p>
           </div>
 
@@ -150,57 +149,53 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
             type="button"
             onClick={handlePickRandomUnsent}
             disabled={remainingInView === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold bg-[#8E2336] hover:bg-[#A82D42] text-[#F5EFEA] transition-all active:scale-95 disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold bg-white text-black hover:bg-white/90 transition-all active:scale-95 disabled:opacity-40 shrink-0"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>שלוף אקראי</span>
           </button>
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+        {/* Minimalist Progress Bar */}
+        <div className="h-1 w-full rounded-full bg-[#2C2C2E] overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-l from-[#C7475D] to-[#8E2336] transition-all duration-300"
+            className="h-full rounded-full bg-[#30D158] transition-all duration-300"
             style={{ width: `${Math.round((totalSentCount / allLines.length) * 100)}%` }}
           />
         </div>
 
-        {/* Hide Already Sent Toggle */}
-        <div className="flex items-center justify-between pt-0.5">
+        <div className="flex items-center justify-between">
           <button
             id="toggle-hide-sent-btn"
             type="button"
             onClick={() => setHideSent((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
               hideSent
-                ? 'bg-[#9E2A3B]/25 text-[#F0C8B8]'
-                : 'bg-white/[0.04] text-[#BEB3AB] hover:text-[#F5EFEA]'
+                ? 'bg-white text-black'
+                : 'bg-[#2C2C2E] text-[#EBEBF5]/80 hover:text-white'
             }`}
           >
             {hideSent ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{hideSent ? 'מסתיר משפטים שכבר נשלחו' : 'הסתר משפטים שכבר נשלחו'}</span>
+            <span>{hideSent ? 'מסתיר משפטים שנשלחו' : 'הסתר משפטים שנשלחו'}</span>
           </button>
-          <span className="text-[11px] text-[#7F7670] tabular-nums">
-            {remainingInView} פנויים
-          </span>
         </div>
       </section>
 
-      {/* Category Filter Pills */}
+      {/* Monochrome iOS Category Filter Pills */}
       <div
         role="tablist"
         aria-label="קטגוריות משפטים"
-        className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={selectedCategory === 'all'}
           onClick={() => onSelectCategory('all')}
-          className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 border ${
+          className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all active:scale-95 ${
             selectedCategory === 'all'
-              ? 'bg-[#8E2336] border-[#C7475D]/60 text-[#F5EFEA]'
-              : 'bg-[#151821]/85 border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA]'
+              ? 'bg-white text-black font-semibold'
+              : 'bg-[#1C1C1E] text-[#8E8E93] hover:text-white'
           }`}
         >
           הכל ({allLines.length})
@@ -215,10 +210,10 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => onSelectCategory(cat.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 border ${
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all active:scale-95 ${
                 active
-                  ? 'bg-[#8E2336] border-[#C7475D]/60 text-[#F5EFEA]'
-                  : 'bg-[#151821]/85 border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA]'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-[#1C1C1E] text-[#8E8E93] hover:text-white'
               }`}
             >
               <span aria-hidden="true">{cat.emoji}</span>
@@ -230,17 +225,17 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
 
       {/* Lines List */}
       {visibleLines.length === 0 ? (
-        <div className="glass-card rounded-3xl p-8 text-center flex flex-col items-center gap-2">
-          <CheckCircle2 className="w-8 h-8 text-emerald-400/80" />
-          <p className="text-sm font-medium text-[#F5EFEA]">
-            כבר שלחת את כל המשפטים בקטגוריה הזו!
+        <div className="ios-card rounded-2xl p-8 text-center flex flex-col items-center gap-2">
+          <CheckCircle2 className="w-7 h-7 text-[#30D158]" />
+          <p className="text-sm font-medium text-white">
+            כבר שלחת את כל המשפטים בקטגוריה הזו
           </p>
           <button
             type="button"
             onClick={() => setHideSent(false)}
-            className="text-xs text-[#E7A5AE] underline mt-1"
+            className="text-xs text-[#0A84FF] hover:underline mt-1"
           >
-            הצג גם משפטים שכבר נשלחו
+            הצג גם משפטים שנשלחו
           </button>
         </div>
       ) : (
@@ -256,39 +251,39 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
               <article
                 key={line.id}
                 id={`line-card-${line.id}`}
-                className={`glass-card rounded-2xl p-4 flex flex-col gap-3 transition-all ${
+                className={`ios-card rounded-2xl p-4 flex flex-col gap-3 transition-all ${
                   isHighlighted
-                    ? 'ring-1 ring-[#C7475D] bg-[#9E2A3B]/15'
+                    ? 'ring-1 ring-white bg-[#242426]'
                     : isSent
-                      ? 'opacity-70'
+                      ? 'opacity-65'
                       : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   {cat && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] px-2 py-0.5 text-[11px] text-[#BEB3AB]">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#8E8E93]">
                       <span>{cat.emoji}</span>
                       <span>{cat.shortLabel}</span>
                     </span>
                   )}
 
                   {isSent && sentTs ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#30D158]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#30D158]">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>כבר נשלח • {formatShortDate(sentTs)}</span>
                     </span>
                   ) : (
-                    <span className="text-[11px] text-[#7F7670]">עוד לא נשלח</span>
+                    <span className="text-[11px] text-[#636366]">עוד לא נשלח</span>
                   )}
                 </div>
 
-                <p className="text-[15.5px] leading-relaxed text-[#F5EFEA]">{line.text}</p>
+                <p className="text-[15.5px] leading-relaxed text-white">{line.text}</p>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => onCopyText(line.text)}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[#BEB3AB] hover:text-[#F5EFEA] bg-white/[0.04] hover:bg-white/[0.08] transition-colors active:scale-95"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[#8E8E93] hover:text-white bg-[#2C2C2E] transition-colors active:scale-95"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>העתק</span>
@@ -297,12 +292,12 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSendClick(line)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all active:scale-95 ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-all active:scale-95 ${
                       isConfirming
-                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                        ? 'bg-amber-500 text-black'
                         : isSent
-                          ? 'bg-white/[0.08] hover:bg-white/[0.12] text-[#F5EFEA] border border-white/10'
-                          : 'bg-[#1E8E5A] hover:bg-[#22A065] text-white shadow-[0_6px_16px_-6px_rgba(30,142,90,0.7)]'
+                          ? 'bg-[#2C2C2E] hover:bg-[#3A3A3C] text-white'
+                          : 'bg-[#25D366] hover:bg-[#22C35E] text-black'
                     }`}
                   >
                     <Send className="w-3.5 h-3.5" />

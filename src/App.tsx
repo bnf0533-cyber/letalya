@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookHeart, Clock, Feather, Heart, Settings } from 'lucide-react';
+import { BookHeart, Clock, Feather, Settings } from 'lucide-react';
 import { ComposeView } from './components/ComposeView';
 import { HistoryView } from './components/HistoryView';
 import { LinesBankView } from './components/LinesBankView';
@@ -368,29 +368,19 @@ export function App() {
   const needsSetupDot = !settings.talyaPhone;
 
   return (
-    <div className="min-h-dvh flex flex-col max-w-md mx-auto relative">
-      {/* Top App Header */}
-      <header className="safe-top sticky top-0 z-30 px-4 pb-3 bg-[#0D0F14]/80 backdrop-blur-xl border-b border-white/[0.05]">
+    <div className="min-h-dvh flex flex-col max-w-md mx-auto relative bg-black text-white">
+      {/* Native iOS Translucent Top Header */}
+      <header className="safe-top sticky top-0 z-30 px-4 pb-3 bg-black/85 backdrop-blur-xl border-b border-white/[0.08]">
         <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="./icons/icon-192.png"
-              alt="סמל האפליקציה לטליה"
-              className="w-9 h-9 rounded-xl shadow-md border border-white/10"
-            />
-            <div>
-              <h1 className="font-editorial text-2xl font-bold leading-none tracking-tight text-[#F5EFEA]">
-                לטליה
-              </h1>
-              <p className="text-[11px] text-[#9A8F88] mt-0.5 flex items-center gap-1">
-                <Heart className="w-2.5 h-2.5 text-[#C7475D] fill-[#C7475D]" />
-                <span>
-                  {todayCount > 0
-                    ? `נשלחו היום ${todayCount} ${todayCount === 1 ? 'הודעה' : 'הודעות'}`
-                    : 'המילה הטובה של היום'}
-                </span>
-              </p>
-            </div>
+          <div>
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight text-white">
+              לטליה
+            </h1>
+            <p className="text-[12px] text-[#8E8E93] mt-0.5">
+              {todayCount > 0
+                ? `נשלחו היום ${todayCount} ${todayCount === 1 ? 'הודעה' : 'הודעות'}`
+                : 'מוכן לשליחה'}
+            </p>
           </div>
 
           <button
@@ -398,13 +388,13 @@ export function App() {
             type="button"
             onClick={() => setIsSettingsOpen(true)}
             aria-label="פתח הגדרות"
-            className="relative rounded-xl p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA] transition-all active:scale-95"
+            className="relative rounded-full p-2.5 bg-[#1C1C1E] hover:bg-[#2C2C2E] text-white transition-all active:scale-95"
           >
             <Settings className="w-5 h-5" />
             {needsSetupDot && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C7475D]"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#25D366]"
               />
             )}
           </button>
@@ -412,7 +402,7 @@ export function App() {
       </header>
 
       {/* Main Scrollable Content */}
-      <main className="flex-1 px-4 pt-4 pb-24">
+      <main className="flex-1 px-4 pt-3.5 pb-24">
         {activeTab === 'compose' ? (
           <ComposeView
             mode={draft.mode}
@@ -466,16 +456,16 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 max-w-[90vw] rounded-full bg-[#1C202C]/95 border border-white/12 px-4 py-2 text-xs font-medium text-[#F5EFEA] shadow-xl backdrop-blur-md animate-fade-up whitespace-nowrap"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 max-w-[90vw] rounded-full bg-[#2C2C2E] border border-white/10 px-4 py-2 text-xs font-medium text-white shadow-xl animate-fade-up whitespace-nowrap"
         >
           {toast}
         </div>
       )}
 
-      {/* Bottom Tab Navigation (One-Handed Thumb Zone) */}
+      {/* Native iOS Bottom Tab Bar */}
       <nav
         aria-label="ניווט ראשי"
-        className="glass-nav safe-bottom fixed bottom-0 left-0 right-0 z-30"
+        className="ios-nav safe-bottom fixed bottom-0 left-0 right-0 z-30"
       >
         <div className="max-w-md mx-auto grid grid-cols-3 px-3 pt-2">
           <button
@@ -486,9 +476,7 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
-              activeTab === 'compose'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+              activeTab === 'compose' ? 'text-white' : 'text-[#8E8E93]'
             }`}
           >
             <Feather className="w-5 h-5" />
@@ -503,9 +491,7 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
-              activeTab === 'lines'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+              activeTab === 'lines' ? 'text-white' : 'text-[#8E8E93]'
             }`}
           >
             <BookHeart className="w-5 h-5" />
@@ -520,15 +506,13 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
-              activeTab === 'history'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+              activeTab === 'history' ? 'text-white' : 'text-[#8E8E93]'
             }`}
           >
             <div className="relative">
               <Clock className="w-5 h-5" />
               {todayCount > 0 && (
-                <span className="absolute -top-1 -left-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#8E2336] text-[10px] font-bold text-[#F5EFEA] flex items-center justify-center">
+                <span className="absolute -top-1 -left-2.5 min-w-[16px] h-4 px-1 rounded-full bg-white text-[10px] font-bold text-black flex items-center justify-center">
                   {todayCount}
                 </span>
               )}

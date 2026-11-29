@@ -2,29 +2,20 @@
 
 @layer base {
   :root {
-    --bg-base: #0d0f14;
-    --bg-elevated: #151821;
-    --surface-glass: rgba(25, 29, 39, 0.72);
-    --surface-glass-strong: rgba(28, 32, 43, 0.88);
-    --border-subtle: rgba(245, 239, 234, 0.08);
-    --border-hover: rgba(245, 239, 234, 0.16);
-
-    --burgundy-900: #4a1520;
-    --burgundy-700: #7f1f31;
-    --burgundy-500: #a82d42;
-    --burgundy-400: #c7475d;
-    --rose-soft: #e7a5ae;
-
-    --text-primary: #f5efea;
-    --text-secondary: #beb3ab;
-    --text-muted: #7f7670;
-
-    --whatsapp-bg: #1e8e5a;
-    --whatsapp-bg-hover: #22a065;
+    --bg-base: #000000;
+    --bg-card: #1c1c1e;
+    --bg-card-secondary: #2c2c2e;
+    --bg-card-tertiary: #3a3a3c;
+    --border-hairline: rgba(255, 255, 255, 0.09);
+    --text-primary: #ffffff;
+    --text-secondary: #8e8e93;
+    --text-muted: #636366;
+    --wa-green: #25d366;
+    --wa-green-deep: #1fa855;
   }
 
   html {
-    font-family: 'Heebo', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Heebo', sans-serif;
     background-color: var(--bg-base);
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
@@ -35,33 +26,20 @@
     margin: 0;
     min-height: 100dvh;
     background-color: var(--bg-base);
-    background-image:
-      radial-gradient(ellipse 85% 45% at 50% -10%, rgba(158, 42, 59, 0.24) 0%, transparent 70%),
-      radial-gradient(ellipse 60% 35% at 85% 100%, rgba(127, 31, 49, 0.14) 0%, transparent 65%);
-    background-attachment: fixed;
     overflow-x: hidden;
   }
 }
 
-.font-editorial {
-  font-family: 'Frank Ruhl Libre', Georgia, serif;
+.ios-card {
+  background-color: var(--bg-card);
+  border: 0.5px solid var(--border-hairline);
 }
 
-.glass-card {
-  background: var(--surface-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-subtle);
-  box-shadow:
-    0 12px 32px -12px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.glass-nav {
-  background: rgba(15, 18, 25, 0.84);
+.ios-nav {
+  background-color: rgba(18, 18, 20, 0.86);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border-top: 1px solid rgba(245, 239, 234, 0.08);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.1);
 }
 
 .safe-top {
@@ -69,10 +47,9 @@
 }
 
 .safe-bottom {
-  padding-bottom: max(env(safe-area-inset-bottom), 14px);
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
 }
 
-/* Shimmer loading animation */
 @keyframes shimmer {
   0% {
     background-position: 200% 0;
@@ -85,18 +62,18 @@
 .shimmer-bar {
   background: linear-gradient(
     90deg,
-    rgba(245, 239, 234, 0.04) 25%,
-    rgba(231, 165, 174, 0.12) 50%,
-    rgba(245, 239, 234, 0.04) 75%
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.6s infinite ease-in-out;
+  animation: shimmer 1.5s infinite ease-in-out;
 }
 
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -105,13 +82,13 @@
 }
 
 .animate-fade-up {
-  animation: fadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes slideUpSheet {
   from {
     opacity: 0;
-    transform: translateY(28px);
+    transform: translateY(24px);
   }
   to {
     opacity: 1;
@@ -120,10 +97,9 @@
 }
 
 .animate-sheet {
-  animation: slideUpSheet 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideUpSheet 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Hide scrollbars cleanly on horizontal chip rows */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
