@@ -55,6 +55,7 @@ function createInitialDraft(history: SentMessage[]): DraftState {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('compose');
+  const [selectedLinesCategory, setSelectedLinesCategory] = useState<string>('all');
   const [settings, setSettings] = useState<UserSettings>(() => loadSettings());
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
@@ -403,6 +404,8 @@ export function App() {
         ) : activeTab === 'lines' ? (
           <LinesBankView
             history={history}
+            selectedCategory={selectedLinesCategory}
+            onSelectCategory={setSelectedLinesCategory}
             onSendLine={handleSendCuratedLine}
             onCopyText={(t) => void handleCopyText(t)}
           />
@@ -436,7 +439,10 @@ export function App() {
           <button
             id="nav-compose-btn"
             type="button"
-            onClick={() => setActiveTab('compose')}
+            onClick={() => {
+              setActiveTab('compose');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
               activeTab === 'compose'
                 ? 'text-[#E7A5AE]'
@@ -450,7 +456,10 @@ export function App() {
           <button
             id="nav-lines-btn"
             type="button"
-            onClick={() => setActiveTab('lines')}
+            onClick={() => {
+              setActiveTab('lines');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
               activeTab === 'lines'
                 ? 'text-[#E7A5AE]'
@@ -464,7 +473,10 @@ export function App() {
           <button
             id="nav-history-btn"
             type="button"
-            onClick={() => setActiveTab('history')}
+            onClick={() => {
+              setActiveTab('history');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
               activeTab === 'history'
                 ? 'text-[#E7A5AE]'

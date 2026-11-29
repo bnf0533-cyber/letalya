@@ -25,6 +25,8 @@ interface CuratedLine {
 
 interface LinesBankViewProps {
   history: SentMessage[];
+  selectedCategory: string;
+  onSelectCategory: (categoryId: string) => void;
   onSendLine: (text: string, categoryLabel: string) => void;
   onCopyText: (text: string) => void;
 }
@@ -48,13 +50,14 @@ function formatShortDate(ts: number): string {
 
 export const LinesBankView: React.FC<LinesBankViewProps> = ({
   history,
+  selectedCategory,
+  onSelectCategory,
   onSendLine,
   onCopyText,
 }) => {
   const categories = curatedData.categories as CuratedCategory[];
   const allLines = curatedData.lines as CuratedLine[];
 
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [hideSent, setHideSent] = useState(false);
   const [confirmResendId, setConfirmResendId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -193,7 +196,7 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
           type="button"
           role="tab"
           aria-selected={selectedCategory === 'all'}
-          onClick={() => setSelectedCategory('all')}
+          onClick={() => onSelectCategory('all')}
           className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 border ${
             selectedCategory === 'all'
               ? 'bg-[#8E2336] border-[#C7475D]/60 text-[#F5EFEA]'
@@ -211,7 +214,7 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setSelectedCategory(cat.id)}
+              onClick={() => onSelectCategory(cat.id)}
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 border ${
                 active
                   ? 'bg-[#8E2336] border-[#C7475D]/60 text-[#F5EFEA]'
