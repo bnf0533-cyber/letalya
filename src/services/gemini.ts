@@ -84,12 +84,30 @@ export interface ApiTestResult {
 
 function sanitizeOutput(raw: string): string {
   return raw
-    // Strip <think>...</think> blocks emitted by reasoning models (DeepSeek R1 / Qwen3)
+    // Strip <think>...</think> blocks (closed or unclosed) emitted by reasoning models
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
     .trim()
     .replace(/^["״']+|["״']+$/g, '')
     .replace(/\s*—\s*/g, ', ')
     .trim();
+}
+
+/**
+ * Lightweight quality gate: rejects garbled outputs (CJK/Arabic/Cyrillic leaks,
+ * English-only replies, or truncated text) so we automatically try the next model.
+ */
+function isValidHebrewOutput(text: string, mode: MessageMode): boolean {
+  if (!text) return false;
+  const minLen = mode === 'letter' ? 60 : 12;
+  if (text.length < minLen) return false;
+  // Reject stray CJK / Cyrillic / Arabic script leaks common in some open-weight models
+  if (/[\u4E00-\u9FFF\u3040-\u30FF\u0400-\u04FF\u0600-\u06FF]/.test(text)) return false;
+  // Ensure text is predominantly Hebrew
+  const hebrewChars = (text.match(/[\u0590-\u05FF]/g) || []).length;
+  const latinChars = (text.match(/[A-Za-z]/g) || []).length;
+  if (hebrewChars < 10 || latinChars > hebrewChars * 0.4) return false;
+  return true;
 }
 
 function getIsraelTimeContext(): { label: string; bucket: string } {
@@ -337,21 +355,24 @@ async function callSingleGeminiModel(
 function scoreOpenRouterFreeModel(id: string): number {
   const name = id.toLowerCase();
   if (!name.endsWith(':free') && name !== 'openrouter/free') return -1;
-  if (/vision|vl-|embed|image|audio|guard|whisper|coder/i.test(name)) return -1;
-
-  if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 1000;
-  if (name.includes('deepseek-r1') && !name.includes('distill')) return 960;
-  if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b') || name.includes('qwen3-32b')) {
-    return 940;
+  // Exclude non-text models and small models (<27B) that write broken Hebrew
+  if (
+    /vision|vl-|embed|image|audio|guard|whisper|coder|phi|tiny|mini|nano|[-:](1|2|3|4|7|8|9|12|14)b\b/i.test(
+      name
+    )
+  ) {
+    return -1;
   }
-  if (name.includes('gemini-2.5-pro') || name.includes('gemini-2.5-flash')) return 920;
-  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 900;
-  if (name.includes('mistral-small') || name.includes('mistral-large')) return 850;
-  if (name.includes('deepseek')) return 820;
-  if (name.includes('qwen')) return 800;
-  if (name.includes('gemma-3-27b')) return 780;
+
+  if (name.includes('gemini-2.5-pro') || name.includes('gemini-2.5-flash')) return 1000;
+  if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 980;
+  if (name.includes('deepseek-r1') && !name.includes('distill')) return 950;
+  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 920;
+  if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b')) return 900;
+  if (name.includes('mistral-large') || name.includes('mistral-small')) return 860;
+  if (name.includes('gemma-3-27b')) return 820;
   if (name === 'openrouter/free') return 700;
-  return 400;
+  return -1;
 }
 
 async function discoverOpenRouterFreeModels(apiKey: string): Promise<string[]> {
@@ -398,7 +419,7 @@ async function callOpenRouterModel(
         { role: 'user', content: userPrompt },
       ],
       max_tokens: mode === 'letter' ? 1200 : 400,
-      temperature: 0.85,
+      temperature: 0.7,
     }),
   });
 
@@ -411,23 +432,30 @@ async function callOpenRouterModel(
   }
 
   const rawText: string | undefined = data?.choices?.[0]?.message?.content;
-  return { text: rawText ? sanitizeOutput(rawText) : undefined, status: response.status };
+  const cleaned = rawText ? sanitizeOutput(rawText) : '';
+  return {
+    text: isValidHebrewOutput(cleaned, mode) ? cleaned : undefined,
+    status: response.status,
+  };
 }
 
-// ---------- Groq (Ultra-Fast Generous Free Tier: Kimi K2, Qwen, Llama 70B) ----------
+// ---------- Groq (Ultra-Fast Generous Free Tier: Llama 70B, Llama 4 Maverick, Kimi K2) ----------
 
 function scoreGroqModel(id: string): number {
   const name = id.toLowerCase();
-  // Exclude non-text models AND small Qwen models that produce broken Hebrew
-  if (/whisper|tts|guard|embed|distil|playai|orpheus|compound|qwen/i.test(name)) return -1;
+  // Exclude non-text models, Qwen3-32B, and tiny 8B/9B models that produce broken Hebrew
+  if (
+    /whisper|tts|guard|embed|distil|playai|orpheus|compound|qwen|8b|9b/i.test(name)
+  ) {
+    return -1;
+  }
 
   if (name.includes('llama-3.3-70b')) return 1000;
   if (name.includes('llama-4-maverick')) return 960;
   if (name.includes('kimi-k2')) return 920;
   if (name.includes('llama-4-scout')) return 860;
   if (name.includes('deepseek')) return 840;
-  if (name.includes('llama-3.1-8b')) return 400;
-  return 200;
+  return -1;
 }
 
 async function discoverGroqModels(apiKey: string): Promise<string[]> {
@@ -485,7 +513,11 @@ async function callGroqModel(
   }
 
   const rawText: string | undefined = data?.choices?.[0]?.message?.content;
-  return { text: rawText ? sanitizeOutput(rawText) : undefined, status: response.status };
+  const cleaned = rawText ? sanitizeOutput(rawText) : '';
+  return {
+    text: isValidHebrewOutput(cleaned, mode) ? cleaned : undefined,
+    status: response.status,
+  };
 }
 
 // ---------- Connection Testers (for Settings UI) ----------
@@ -607,31 +639,16 @@ export async function testGroqConnection(apiKey: string): Promise<ApiTestResult>
 
 function buildSystemInstruction(writingStyle: string, personalContext: string): string {
   const rules = [
-    'אתה כותב הודעות וואטסאפ ומכתבי אהבה קצרים מבעל ישראלי לאשתו, טליה.',
-    'המטרה העליונה היא אותנטיות מוחלטת והתאמה מלאה למציאות: שהטקסט יישמע 100% כמו גבר אמיתי שכתב מהלב בווטסאפ, ובשום אופן לא כמו AI, לא כמו ברכת יום הולדת מגוגל ולא כמו תרגום מאנגלית.',
-    '',
-    'כללי ברזל להקשר, זמן ואורח חיים (חובה להקפיד על כל סעיף):',
-    '- קרא בעיון את היום והשעה הנוכחיים בישראל שתקבל בהודעת המשתמש, והתאם את הטקסט בדיוק לזמן הזה. אם היום יום ראשון/שני/שלישי/רביעי/חמישי, אסור לכתוב "ערב שבת" או "מוצאי שבת"!',
-    '- במוצאי שבת: כתוב ברוח של מוצאי שבת, שבוע טוב ותחילת שבוע חדש אחרי השבת. לעולם אל תכתוב במוצאי שבת או בלילה דברים כמו "יוצא מהעבודה", "באמצע היום", "נחכה לערב" או "המשך יום נעים".',
-    '- בערב או בלילה: אל תכתוב "יום עבודה" או "המשך יום מוצלח". בבוקר: כתוב ברוח של פתיחת יום.',
-    '- כבד באופן מוחלט את אורח החיים, הערכים והפרטים האישיים שמוזנים למטה (למשל אורח חיים חרדי / דתי / שומר שבת, שפה צנועה, חמה ומכבדת).',
-    '- לעולם אל תמציא תרחישים, מקומות או פעילויות שלא הוזכרו ועלולים לא להתאים למציאות או לאורח החיים (כמו "יוצא מהמשרד", "בית קפה", "סרט" וכו׳). אם אין פרט ספציפי, כתוב על הרגש האמיתי ועל הזוגיות בלי להמציא סיפורים.',
-    '',
-    'כללי ברזל לעברית תקנית, סגנון ואותנטיות:',
-    '- הדובר הוא גבר (זכר) שכותב לאשתו (נקבה). הקפד ב-100% על לשון זכר ונקבה נכונה ועברית ישראלית טבעית לגמרי (בלי תרגום מילולי מאנגלית ובלי מילים משובשות).',
-    '- עברית ישראלית מדוברת, טבעית, חמה וישירה בגובה העיניים. לא שפה מליצית או פואטית מדי.',
-    '- אסור בהחלט להשתמש בקלישאות AI שחוקות כמו: "לעצור רגע בתוך כל הרעש", "מילים לא יכולות להסביר", "שילוב נדיר של...", "האור בחיי", "זכיתי בפיס", "לא מובן לי מאליו", "העוגן שלי", "כל פרק בחיים".',
-    '- אסור בהחלט להשתמש במקף ארוך (—) או בקו מפריד מיותר, ואסור להשתמש ברשימות סימטריות של שלושה תיאורים ("החיוך שלך, הצחוק שלך, המבט שלך").',
-    '- גוון בפתיחות ובסיומות: אל תפתח תמיד ב"טליה שלי," ואל תסיים תמיד ב"אוהב אותך המון". לפעמים תיכנס ישר למחשבה, לפעמים משפט קצר בסוף בלי חתימה רשמית.',
-    '- התמקד בתחושה אמיתית, כנות שקטה ופרטים אנושיים קטנים במקום הצהרות ענקיות.',
-    '- אימוג׳ים: רק אם זה ממש טבעי ובמידה (מקסימום אחד, או בכלל בלי, במיוחד במכתב יומי).',
-    '- החזר אך ורק את גוף ההודעה המוכן לשליחה בוואטסאפ, ללא כותרות, מירכאות או הסברים.',
+    'אתה כותב הודעת וואטסאפ אישית ואמיתית מבעל ישראלי (זכר) לאשתו טליה (נקבה).',
+    'כתוב בעברית ישראלית טבעית, תקנית, חמה וישירה בגובה העיניים — כמו שגבר אמיתי כותב מהלב, בלי קלישאות מליציות, בלי מקף ארוך (—) ובלי תרגום מאנגלית.',
+    'הקפד על לשון זכר-לנקבה נכונה, התאם בדיוק ליום ולשעה שתקבל בהודעה, ואל תמציא פרטים או מקומות שלא הוזכרו.',
+    'גוון בפתיחות ובסיומות. אימוג׳י אחד לכל היותר (או בלי). החזר רק את טקסט ההודעה עצמה ללא כותרות או מירכאות.',
   ];
 
   if (personalContext.trim()) {
     rules.push(
       '',
-      'פרטים אישיים, אורח חיים והקשר אמיתי על הבעל והזוגיות (קרא היטב ופעל לפיהם כבסיס לכל הודעה):',
+      'הקשר ואורח חיים של הזוג (כבד ופעל לפי זה בטבעיות):',
       personalContext.trim().slice(0, 320)
     );
   }
@@ -639,7 +656,7 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
   if (writingStyle.trim()) {
     rules.push(
       '',
-      'סגנון הדיבור והכתיבה האישי של הבעל (חקה בדיוק את הטון, הכינויים, קצב המשפטים והשימוש באימוג׳ים):',
+      'סגנון הכתיבה האישי של הבעל (חקה את הטון והכינויים):',
       writingStyle.trim().slice(0, 320)
     );
   }
