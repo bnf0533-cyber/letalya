@@ -167,42 +167,39 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
         })}
       </div>
 
-      {/* Vibe / Context Selector */}
+      {/* Compact Horizontal Vibe Strip (Saves vertical space on iPhone) */}
       <section aria-label="אווירת ההודעה" className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-medium text-[#BEB3AB]">אווירה וסגנון</span>
+          <span className="text-xs font-medium text-[#C1B5AE]">אווירה וסגנון</span>
           {!hasApiKey && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[11px] text-[#E7A5AE] hover:text-[#F5EFEA] transition-colors"
+              className="text-[11px] text-[#E2B48C] hover:text-[#F7F1EB] transition-colors"
             >
-              חבר Gemini AI בהגדרות ←
+              חבר AI בהגדרות ←
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {VIBE_OPTIONS.map((opt, idx) => {
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {VIBE_OPTIONS.map((opt) => {
             const active = vibe === opt.id;
-            const spanFull = VIBE_OPTIONS.length % 2 === 1 && idx === VIBE_OPTIONS.length - 1;
             return (
               <button
                 key={opt.id}
                 id={`vibe-btn-${opt.id}`}
                 type="button"
                 onClick={() => onVibeChange(opt.id)}
-                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] border ${
-                  spanFull ? 'col-span-2' : ''
-                } ${
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all duration-200 active:scale-95 border ${
                   active
-                    ? 'bg-[#9E2A3B]/25 border-[#C7475D]/50 text-[#F5EFEA] shadow-sm'
-                    : 'bg-[#171B25]/70 border-white/[0.06] text-[#BEB3AB] hover:border-white/15 hover:text-[#F5EFEA]'
+                    ? 'wine-gradient border-[#E2B48C]/40 text-[#FFF8F2] shadow-[0_6px_16px_-6px_rgba(142,31,55,0.85)]'
+                    : 'bg-[#17131B]/80 border-[#E2B48C]/12 text-[#C1B5AE] hover:border-[#E2B48C]/25 hover:text-[#F7F1EB]'
                 }`}
               >
-                <span aria-hidden="true" className="text-base leading-none">
+                <span aria-hidden="true" className="text-sm leading-none">
                   {opt.emoji}
                 </span>
-                <span>{opt.label}</span>
+                <span>{opt.id === 'edgy' ? 'רומנטי עם עוקץ' : opt.label}</span>
               </button>
             );
           })}

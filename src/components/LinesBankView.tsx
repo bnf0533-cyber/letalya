@@ -61,6 +61,7 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
   const [hideSent, setHideSent] = useState(false);
   const [confirmResendId, setConfirmResendId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
 
   // Map normalized sentence text -> most recent sent timestamp
   const sentMap = useMemo(() => {
@@ -85,6 +86,19 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
     [allLines, sentMap]
   );
 
+  const unsentPool = useMemo(
+    () =>
+      allLines.filter(
+        (l) =>
+          (selectedCategory === 'all' || l.categoryId === selectedCategory) &&
+          !sentMap.has(normalizeText(l.text))
+      ),
+    [allLines, selectedCategory, sentMap]
+  );
+
+  const featuredLine =
+    unsentPool.length > 0 ? unsentPool[featuredIndex % unsentPool.length] : null;
+
   const visibleLines = useMemo(() => {
     return allLines.filter((line) => {
       if (selectedCategory !== 'all' && line.categoryId !== selectedCategory) {
@@ -98,18 +112,10 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
   }, [allLines, selectedCategory, hideSent, sentMap]);
 
   const handlePickRandomUnsent = () => {
-    const pool = allLines.filter(
-      (line) =>
-        (selectedCategory === 'all' || line.categoryId === selectedCategory) &&
-        !sentMap.has(normalizeText(line.text))
-    );
-    if (pool.length === 0) return;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    setHighlightedId(chosen.id);
-    const el = document.getElementById(`line-card-${chosen.id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    if (unsentPool.length === 0) return;
+    const nextIdx = Math.floor(Math.random() * unsentPool.length);
+    setFeaturedIndex(nextIdx);
+    setHighlightedId(unsentPool[nextIdx].id);
   };
 
   const handleSendClick = (line: CuratedLine) => {
@@ -123,68 +129,73 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
     onSendLine(line.text, cat ? `${cat.emoji} ${cat.label}` : 'משפט מוכן');
   };
 
-  const remainingInView = useMemo(
-    () =>
-      allLines.filter(
-        (l) =>
-          (selectedCategory === 'all' || l.categoryId === selectedCategory) &&
-          !sentMap.has(normalizeText(l.text))
-      ).length,
-    [allLines, selectedCategory, sentMap]
-  );
+  const remainingInView = unsentPool.length;
 
   return (
     <div className="flex flex-col gap-4 pb-6 animate-fade-up">
-      {/* Summary & Quick Controls Header */}
-      <section aria-label="סיכום משפטים מוכנים" className="glass-card rounded-3xl p-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[#F5EFEA]">משפטים מוכנים לשליחה</h2>
-            <p className="text-xs text-[#9A8F88] mt-0.5">
-              נשלחו {totalSentCount} מתוך {allLines.length} • ללא שימוש ב-AI
-            </p>
+      {/* Featured Quick-Pick Unsent Card */}
+      {featuredLine && (
+        <section
+          aria-label="שליפה מהירה לשליחה"
+          className="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3 border border-[#E2B48C]/25"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#E2B48C]">
+              ✦ שליפה מהירה ({totalSentCount}/{allLines.length} נשלחו)
+            </span>
+            <button
+              id="random-unsent-btn"
+              type="button"
+              onClick={handlePickRandomUnsent}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] border border-[#E2B48C]/20 text-[#F7F1EB] transition-all active:scale-95"
+            >
+              <Shuffle className="w-3 h-3" />
+              <span>שלוף אחר</span>
+            </button>
           </div>
 
-          <button
-            id="random-unsent-btn"
-            type="button"
-            onClick={handlePickRandomUnsent}
-            disabled={remainingInView === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold bg-[#8E2336] hover:bg-[#A82D42] text-[#F5EFEA] transition-all active:scale-95 disabled:opacity-40 shrink-0"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
-            <span>שלוף אקראי</span>
-          </button>
-        </div>
+          <p className="text-[16px] leading-relaxed text-[#F7F1EB]">{featuredLine.text}</p>
 
-        {/* Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-l from-[#C7475D] to-[#8E2336] transition-all duration-300"
-            style={{ width: `${Math.round((totalSentCount / allLines.length) * 100)}%` }}
-          />
-        </div>
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onCopyText(featuredLine.text)}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[#C1B5AE] hover:text-[#F7F1EB] bg-white/[0.05] transition-colors active:scale-95"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>העתק</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSendClick(featuredLine)}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold bg-[#1E8E5A] hover:bg-[#22A065] text-white shadow-[0_8px_20px_-6px_rgba(30,142,90,0.7)] transition-all active:scale-95"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>שלח בוואטסאפ</span>
+            </button>
+          </div>
+        </section>
+      )}
 
-        {/* Hide Already Sent Toggle */}
-        <div className="flex items-center justify-between pt-0.5">
-          <button
-            id="toggle-hide-sent-btn"
-            type="button"
-            onClick={() => setHideSent((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-              hideSent
-                ? 'bg-[#9E2A3B]/25 text-[#F0C8B8]'
-                : 'bg-white/[0.04] text-[#BEB3AB] hover:text-[#F5EFEA]'
-            }`}
-          >
-            {hideSent ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{hideSent ? 'מסתיר משפטים שכבר נשלחו' : 'הסתר משפטים שכבר נשלחו'}</span>
-          </button>
-          <span className="text-[11px] text-[#7F7670] tabular-nums">
-            {remainingInView} פנויים
-          </span>
-        </div>
-      </section>
+      {/* Progress & Hide Sent Bar */}
+      <div className="flex items-center justify-between gap-2 px-1">
+        <button
+          id="toggle-hide-sent-btn"
+          type="button"
+          onClick={() => setHideSent((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors border ${
+            hideSent
+              ? 'bg-[#8E1F37]/30 border-[#E2B48C]/35 text-[#F7F1EB]'
+              : 'bg-white/[0.04] border-white/[0.07] text-[#C1B5AE] hover:text-[#F7F1EB]'
+          }`}
+        >
+          {hideSent ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          <span>{hideSent ? 'מסתיר שנשלחו' : 'הסתר משפטים שכבר נשלחו'}</span>
+        </button>
+        <span className="text-[11px] text-[#847974] tabular-nums">
+          {remainingInView} פנויים
+        </span>
+      </div>
 
       {/* Category Filter Pills */}
       <div

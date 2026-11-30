@@ -18,7 +18,7 @@ import {
   testGroqConnection,
   testOpenRouterConnection,
   type ApiTestResult,
-} from '../services/gemini';
+} from '../services/ai';
 import { loadDetectedModel } from '../services/storage';
 import { isValidWhatsAppPhone, normalizePhoneNumber } from '../services/whatsapp';
 import {

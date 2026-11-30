@@ -9,7 +9,7 @@ import {
   getExpectedNextModelLabel,
   lookupCachedMessage,
   pickFallbackMessage,
-} from './services/gemini';
+} from './services/ai';
 import {
   addSentMessage,
   clearGenerationCache,
@@ -485,12 +485,12 @@ export function App() {
         </div>
       )}
 
-      {/* Bottom Tab Navigation (One-Handed Thumb Zone) */}
-      <nav
-        aria-label="ניווט ראשי"
-        className="glass-nav safe-bottom fixed bottom-0 left-0 right-0 z-30"
-      >
-        <div className="max-w-md mx-auto grid grid-cols-3 px-3 pt-2">
+      {/* Floating Glass Island Dock (iOS Modern Style) */}
+      <div className="safe-bottom-float fixed left-4 right-4 z-30 pointer-events-none">
+        <nav
+          aria-label="ניווט ראשי"
+          className="floating-dock pointer-events-auto max-w-[390px] mx-auto rounded-full p-1.5 grid grid-cols-3 gap-1"
+        >
           <button
             id="nav-compose-btn"
             type="button"
@@ -498,14 +498,14 @@ export function App() {
               setActiveTab('compose');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
+            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'compose'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+                ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
+                : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <Feather className="w-5 h-5" />
-            <span className="text-[11px] font-medium">כתיבה</span>
+            <Feather className="w-4 h-4" />
+            <span>כתיבה</span>
           </button>
 
           <button
@@ -515,14 +515,14 @@ export function App() {
               setActiveTab('lines');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
+            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'lines'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+                ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
+                : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <BookHeart className="w-5 h-5" />
-            <span className="text-[11px] font-medium">משפטים</span>
+            <BookHeart className="w-4 h-4" />
+            <span>משפטים</span>
           </button>
 
           <button
@@ -532,24 +532,28 @@ export function App() {
               setActiveTab('history');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors ${
+            className={`relative flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'history'
-                ? 'text-[#E7A5AE]'
-                : 'text-[#7F7670] hover:text-[#BEB3AB]'
+                ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
+                : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <div className="relative">
-              <Clock className="w-5 h-5" />
-              {todayCount > 0 && (
-                <span className="absolute -top-1 -left-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#8E2336] text-[10px] font-bold text-[#F5EFEA] flex items-center justify-center">
-                  {todayCount}
-                </span>
-              )}
-            </div>
-            <span className="text-[11px] font-medium">היסטוריה</span>
+            <Clock className="w-4 h-4" />
+            <span>היסטוריה</span>
+            {todayCount > 0 && (
+              <span
+                className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                  activeTab === 'history'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-[#8E1F37] text-[#FFF8F2]'
+                }`}
+              >
+                {todayCount}
+              </span>
+            )}
           </button>
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       {/* Settings Modal */}
       <SettingsModal

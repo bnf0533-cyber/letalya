@@ -1,0 +1,221 @@
+import curatedData from '../../data/curatedLines.json';
+import fallbackBank from '../../data/fallbackMessages.json';
+import type {
+  FallbackItem,
+  MessageMode,
+  SentMessage,
+  VibeType,
+} from '../../types';
+import { loadLikedExamples } from '../storage';
+
+export const VIBE_PROMPT_MAP: Record<VibeType, string> = {
+  romantic: 'רומנטי, אינטימי, אמיתי ומחובר. אהבה שקטה וכנה בלי דרמה מוגזמת',
+  playful: 'קליל, שנון, מצחיק בקטנה ומפלרטט בטבעיות כמו בזוגיות אמיתית',
+  appreciation: 'הערכה אמיתית וכנה על מי שהיא ועל הדברים הקטנים והגדולים ביום-יום',
+  missing: 'געגוע פשוט ואמיתי. הרצון להיות איתה כבר ולהיפגש',
+  edgy: 'שילוב חד של אהבה עמוקה ומשיכה אמיתית לאשתו, עם פלרטוט גברי בטוח בעצמו ופאנץ׳ עוקצני-עצמי מצחיק בסוף (כמו "את הבוסית", "אין לי סיכוי לנצח בוויכוח", "מוציאה אותי מריכוז בשתי שניות", "מפילה אותי בחיוך אחד ואז משחקת אותה תמימה"). חם, אמיתי, שנון, מכבד ובלי קיטש',
+};
+
+const VIBE_CURATED_CATEGORIES: Record<VibeType, string[]> = {
+  edgy: ['custom-gold', 'bold-edgy', 'all-in-one'],
+  playful: ['witty', 'spicy-compliments', 'custom-gold'],
+  romantic: ['romantic-twist', 'all-in-one', 'flirty-wink'],
+  appreciation: ['daily-short', 'romantic-twist'],
+  missing: ['daily-short', 'romantic-twist', 'all-in-one'],
+};
+
+function sampleRandom<T>(arr: T[], count: number): T[] {
+  const copy = [...arr];
+  const out: T[] = [];
+  while (copy.length > 0 && out.length < count) {
+    const idx = Math.floor(Math.random() * copy.length);
+    out.push(copy.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+export function sanitizeOutput(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trim()
+    .replace(/^["״']+|["״']+$/g, '')
+    .replace(/\s*—\s*/g, ', ')
+    .trim();
+}
+
+export function isValidHebrewOutput(text: string, mode: MessageMode): boolean {
+  if (!text) return false;
+  const minLen = mode === 'letter' ? 60 : 12;
+  if (text.length < minLen) return false;
+  if (/[\u4E00-\u9FFF\u3040-\u30FF\u0400-\u04FF\u0600-\u06FF]/.test(text)) return false;
+  const hebrewChars = (text.match(/[\u0590-\u05FF]/g) || []).length;
+  const latinChars = (text.match(/[A-Za-z]/g) || []).length;
+  if (hebrewChars < 10 || latinChars > hebrewChars * 0.4) return false;
+  return true;
+}
+
+export function getIsraelTimeContext(): { label: string; bucket: string } {
+  const now = new Date();
+  const ilFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jerusalem',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const parts = ilFormatter.formatToParts(now);
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const timeStr = `${String(hour).padStart(2, '0')}:${minute}`;
+
+  const dayMap: Record<string, string> = {
+    Sun: 'יום ראשון',
+    Mon: 'יום שני',
+    Tue: 'יום שלישי',
+    Wed: 'יום רביעי',
+    Thu: 'יום חמישי',
+    Fri: 'יום שישי',
+    Sat: 'שבת',
+  };
+  const hebrewDay = dayMap[weekday] ?? '';
+
+  if (weekday === 'Sat' && hour >= 17) {
+    return {
+      label: `מוצאי שבת, שעה ${timeStr} (תחילת שבוע חדש אחרי שבת)`,
+      bucket: 'motzash',
+    };
+  }
+  if (weekday === 'Fri' && hour >= 12) {
+    return {
+      label: `יום שישי אחר הצהריים / ערב שבת, שעה ${timeStr}`,
+      bucket: 'erev-shabbat',
+    };
+  }
+
+  let period = 'יום';
+  let bucket = 'day';
+  if (hour >= 5 && hour < 12) {
+    period = 'בוקר';
+    bucket = 'morning';
+  } else if (hour >= 12 && hour < 16) {
+    period = 'צהריים';
+    bucket = 'noon';
+  } else if (hour >= 16 && hour < 19) {
+    period = 'אחר הצהריים';
+    bucket = 'afternoon';
+  } else if (hour >= 19 && hour < 23) {
+    period = 'ערב';
+    bucket = 'evening';
+  } else {
+    period = 'לילה מאוחר';
+    bucket = 'night';
+  }
+
+  return {
+    label: `${hebrewDay}, ${period} (שעה ${timeStr} שעון ישראל)`,
+    bucket: `${weekday}-${bucket}`,
+  };
+}
+
+export function pickFewShotExamples(mode: MessageMode, vibe: VibeType): string[] {
+  const liked = loadLikedExamples();
+
+  if (mode === 'letter') {
+    const longLiked = liked.filter((t) => t.trim().length >= 220);
+    if (longLiked.length > 0) {
+      return sampleRandom(longLiked, Math.min(2, longLiked.length));
+    }
+    const letterPool = (fallbackBank as FallbackItem[])
+      .filter((item) => item.mode === 'letter' && item.vibe === vibe)
+      .map((item) => item.text);
+    return sampleRandom(letterPool, 1);
+  }
+
+  const shortLiked = liked
+    .filter((t) => t.trim().length < 220)
+    .map((t) => t.replace(/\s+/g, ' ').slice(0, 180));
+  const pickedLiked = sampleRandom(shortLiked, Math.min(2, shortLiked.length));
+
+  const targetCategories = new Set(VIBE_CURATED_CATEGORIES[vibe] || ['custom-gold']);
+  const curatedPool = (curatedData.lines as Array<{ categoryId: string; text: string }>)
+    .filter((l) => targetCategories.has(l.categoryId))
+    .map((l) => l.text);
+
+  const needed = Math.max(0, 3 - pickedLiked.length);
+  const pickedCurated = sampleRandom(curatedPool, needed);
+
+  return [...pickedLiked, ...pickedCurated];
+}
+
+export function buildSystemInstruction(writingStyle: string, personalContext: string): string {
+  const rules = [
+    'אתה כותב הודעת וואטסאפ אישית ואמיתית מבעל ישראלי (זכר) לאשתו טליה (נקבה).',
+    'כתוב בעברית ישראלית טבעית, תקנית, חמה וישירה בגובה העיניים — כמו שגבר אמיתי כותב מהלב, בלי קלישאות מליציות, בלי מקף ארוך (—) ובלי תרגום מאנגלית.',
+    'הקפד על לשון זכר-לנקבה נכונה, התאם בדיוק ליום ולשעה שתקבל בהודעה, ואל תמציא פרטים או מקומות שלא הוזכרו.',
+    'גוון בפתיחות ובסיומות. אימוג׳י אחד לכל היותר (או בלי). החזר רק את טקסט ההודעה עצמה ללא כותרות או מירכאות.',
+  ];
+
+  if (personalContext.trim()) {
+    rules.push(
+      '',
+      'הקשר ואורח חיים של הזוג (כבד ופעל לפי זה בטבעיות):',
+      personalContext.trim().slice(0, 320)
+    );
+  }
+
+  if (writingStyle.trim()) {
+    rules.push(
+      '',
+      'סגנון הכתיבה האישי של הבעל (חקה את הטון והכינויים):',
+      writingStyle.trim().slice(0, 320)
+    );
+  }
+
+  return rules.join('\n');
+}
+
+export function buildUserPrompt(
+  mode: MessageMode,
+  vibe: VibeType,
+  personalNote: string,
+  recentHistory: SentMessage[],
+  timeLabel: string
+): string {
+  const lengthRule =
+    mode === 'letter'
+      ? 'מכתב אהבה יומי מלא (חובה: 2 עד 3 פסקאות, בין 110 ל-150 מילים! אל תכתוב הודעה קצרה של משפט אחד).'
+      : 'הודעת וואטסאפ קצרה וטבעית (1 עד 2 משפטים בלבד, עד 35 מילים).';
+
+  const parts: string[] = [
+    `הזמן והיום עכשיו: ${timeLabel}.`,
+    `סוג ההודעה והאורך: ${lengthRule}`,
+    `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
+  ];
+
+  const examples = pickFewShotExamples(mode, vibe);
+  if (examples.length > 0) {
+    parts.push(
+      '',
+      'דוגמה לטון ולקצב שהבעל אוהב (קח השראה מהסגנון וכתוב משהו חדש ומקורי, אל תעתיק):',
+      ...examples.map((ex, i) => `${i + 1}. "${ex}"`)
+    );
+  }
+
+  if (personalNote.trim()) {
+    parts.push('', `הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
+  }
+
+  const recentOpenings = recentHistory
+    .filter((m) => m.mode === mode)
+    .slice(0, 4)
+    .map((m) => m.text.replace(/\s+/g, ' ').slice(0, 45));
+
+  if (recentOpenings.length > 0) {
+    parts.push(`אל תחזור על פתיחות או רעיונות מהודעות אחרונות: ${recentOpenings.join(' | ')}.`);
+  }
+
+  return parts.join('\n');
+}
