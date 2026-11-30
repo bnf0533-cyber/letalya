@@ -51,6 +51,41 @@ const STATIC_GROQ_MODELS = [
   'meta-llama/llama-4-scout-17b-16e-instruct',
 ];
 
+// Fast-path speed caches (in-memory per session)
+const REQUEST_TIMEOUT_MS = 8000;
+const modelCooldownUntil = new Map<string, number>();
+let cachedOpenRouterModels: string[] | null = null;
+let cachedGroqModels: string[] | null = null;
+let cachedGeminiDiscovered: { keySuffix: string; models: string[] } | null = null;
+
+function isOnCooldown(id: string): boolean {
+  const until = modelCooldownUntil.get(id);
+  if (!until) return false;
+  if (Date.now() > until) {
+    modelCooldownUntil.delete(id);
+    return false;
+  }
+  return true;
+}
+
+function setCooldown(id: string, ms: number): void {
+  modelCooldownUntil.set(id, Date.now() + ms);
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 const VIBE_PROMPT_MAP: Record<VibeType, string> = {
   romantic: 'רומנטי, אינטימי, אמיתי ומחובר. אהבה שקטה וכנה בלי דרמה מוגזמת',
   playful: 'קליל, שנון, מצחיק בקטנה ומפלרטט בטבעיות כמו בזוגיות אמיתית',
@@ -304,8 +339,13 @@ export async function discoverModelsForKey(apiKey: string): Promise<{
   models: string[];
   error?: string;
 }> {
+  const keySuffix = apiKey.slice(-8);
+  if (cachedGeminiDiscovered && cachedGeminiDiscovered.keySuffix === keySuffix) {
+    return { models: cachedGeminiDiscovered.models };
+  }
+
   try {
-    const res = await fetch(`${GEMINI_API_BASE}?key=${encodeURIComponent(apiKey)}`);
+    const res = await fetchWithTimeout(`${GEMINI_API_BASE}?key=${encodeURIComponent(apiKey)}`, {}, 5000);
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
@@ -329,7 +369,9 @@ export async function discoverModelsForKey(apiKey: string): Promise<{
       .sort((a, b) => b.score - a.score)
       .map((item) => item.id);
 
-    return { models: Array.from(new Set(ranked)) };
+    const unique = Array.from(new Set(ranked));
+    cachedGeminiDiscovered = { keySuffix, models: unique };
+    return { models: unique };
   } catch (err) {
     return {
       models: [],
@@ -347,14 +389,14 @@ async function callSingleGeminiModel(
 ): Promise<{ text?: string; status: number; errorMessage?: string }> {
   const cleanModel = modelId.replace(/^models\//, '');
   const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig: {
-        maxOutputTokens: mode === 'letter' ? 2048 : 1024,
+        maxOutputTokens: mode === 'letter' ? 1400 : 512,
       },
     }),
   });
@@ -391,20 +433,23 @@ function scoreOpenRouterFreeModel(id: string): number {
 
   if (name.includes('gemini-2.5-pro') || name.includes('gemini-2.5-flash')) return 1000;
   if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 980;
-  if (name.includes('deepseek-r1') && !name.includes('distill')) return 950;
-  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 920;
-  if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b')) return 900;
-  if (name.includes('mistral-large') || name.includes('mistral-small')) return 860;
-  if (name.includes('gemma-3-27b')) return 820;
+  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 950;
+  if (name.includes('mistral-large') || name.includes('mistral-small')) return 900;
+  if (name.includes('gemma-3-27b')) return 860;
+  if (name.includes('deepseek-r1') && !name.includes('distill')) return 820;
+  if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b')) return 800;
   if (name === 'openrouter/free') return 700;
   return -1;
 }
 
 async function discoverOpenRouterFreeModels(apiKey: string): Promise<string[]> {
+  if (cachedOpenRouterModels) return cachedOpenRouterModels;
   try {
-    const res = await fetch(`${OPENROUTER_API_BASE}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    const res = await fetchWithTimeout(
+      `${OPENROUTER_API_BASE}/models`,
+      { headers: { Authorization: `Bearer ${apiKey}` } },
+      5000
+    );
     if (!res.ok) return [...STATIC_OPENROUTER_FREE];
     const data = await res.json().catch(() => null);
     const list: Array<{ id?: string }> = Array.isArray(data?.data) ? data.data : [];
@@ -416,7 +461,10 @@ async function discoverOpenRouterFreeModels(apiKey: string): Promise<string[]> {
       .sort((a, b) => b.score - a.score)
       .map((item) => item.id);
 
-    return Array.from(new Set([...ranked.slice(0, 6), 'openrouter/free', ...STATIC_OPENROUTER_FREE]));
+    cachedOpenRouterModels = Array.from(
+      new Set([...ranked.slice(0, 6), 'openrouter/free', ...STATIC_OPENROUTER_FREE])
+    );
+    return cachedOpenRouterModels;
   } catch {
     return [...STATIC_OPENROUTER_FREE];
   }
@@ -429,7 +477,7 @@ async function callOpenRouterModel(
   userPrompt: string,
   mode: MessageMode
 ): Promise<{ text?: string; status: number; errorMessage?: string }> {
-  const response = await fetch(`${OPENROUTER_API_BASE}/chat/completions`, {
+  const response = await fetchWithTimeout(`${OPENROUTER_API_BASE}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -443,7 +491,7 @@ async function callOpenRouterModel(
         { role: 'system', content: systemInstruction },
         { role: 'user', content: userPrompt },
       ],
-      max_tokens: mode === 'letter' ? 1200 : 400,
+      max_tokens: mode === 'letter' ? 750 : 250,
       temperature: 0.7,
     }),
   });
@@ -468,7 +516,6 @@ async function callOpenRouterModel(
 
 function scoreGroqModel(id: string): number {
   const name = id.toLowerCase();
-  // Exclude non-text models, Qwen3-32B, and tiny 8B/9B models that produce broken Hebrew
   if (
     /whisper|tts|guard|embed|distil|playai|orpheus|compound|qwen|8b|9b/i.test(name)
   ) {
@@ -484,10 +531,13 @@ function scoreGroqModel(id: string): number {
 }
 
 async function discoverGroqModels(apiKey: string): Promise<string[]> {
+  if (cachedGroqModels) return cachedGroqModels;
   try {
-    const res = await fetch(`${GROQ_API_BASE}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    const res = await fetchWithTimeout(
+      `${GROQ_API_BASE}/models`,
+      { headers: { Authorization: `Bearer ${apiKey}` } },
+      5000
+    );
     if (!res.ok) return [...STATIC_GROQ_MODELS];
     const data = await res.json().catch(() => null);
     const list: Array<{ id?: string }> = Array.isArray(data?.data) ? data.data : [];
@@ -499,7 +549,8 @@ async function discoverGroqModels(apiKey: string): Promise<string[]> {
       .sort((a, b) => b.score - a.score)
       .map((item) => item.id);
 
-    return Array.from(new Set([...ranked.slice(0, 5), ...STATIC_GROQ_MODELS]));
+    cachedGroqModels = Array.from(new Set([...ranked.slice(0, 5), ...STATIC_GROQ_MODELS]));
+    return cachedGroqModels;
   } catch {
     return [...STATIC_GROQ_MODELS];
   }
@@ -512,7 +563,7 @@ async function callGroqModel(
   userPrompt: string,
   mode: MessageMode
 ): Promise<{ text?: string; status: number; errorMessage?: string }> {
-  const response = await fetch(`${GROQ_API_BASE}/chat/completions`, {
+  const response = await fetchWithTimeout(`${GROQ_API_BASE}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -524,7 +575,7 @@ async function callGroqModel(
         { role: 'system', content: systemInstruction },
         { role: 'user', content: userPrompt },
       ],
-      max_tokens: mode === 'letter' ? 1200 : 400,
+      max_tokens: mode === 'letter' ? 750 : 250,
       temperature: 0.65,
     }),
   });
@@ -852,10 +903,13 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
       candidates.push(modelChoice);
     } else {
       const cachedBest = loadDetectedModel(geminiKey);
-      if (cachedBest) candidates.push(cachedBest);
+      if (cachedBest && !isOnCooldown(`gemini:${cachedBest}`)) {
+        candidates.push(cachedBest);
+      }
     }
 
-    if (candidates.length === 0 || modelChoice === 'auto') {
+    // Only call ListModels if we don't already have a ready, non-cooled-down cached model
+    if (candidates.length === 0) {
       onProgress?.('בודק מודלים זמינים ב-Gemini...', 'Gemini');
       const { models: discovered } = await discoverModelsForKey(geminiKey);
       if (discovered.length > 0) {
@@ -869,7 +923,10 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
       candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
     }
 
-    for (const modelId of candidates.slice(0, hasSecondaryProviders ? 4 : 7)) {
+    for (const modelId of candidates.slice(0, hasSecondaryProviders ? 3 : 6)) {
+      const coolKey = `gemini:${modelId}`;
+      if (isOnCooldown(coolKey)) continue;
+
       const label = formatModelDisplayName(modelId);
       onProgress?.(`כותב עם ${label}...`, label);
       try {
@@ -890,6 +947,11 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         if (errorMessage) lastError = errorMessage;
         if (status === 429) {
           sawQuotaLimit = true;
+          setCooldown(coolKey, 180_000); // 3 min cooldown
+          continue;
+        }
+        if (status === 403 || status === 404) {
+          setCooldown(coolKey, 600_000); // 10 min cooldown
           continue;
         }
         if (status === 401 || (status === 400 && errorMessage && /api key/i.test(errorMessage))) {
@@ -897,17 +959,20 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           break;
         }
       } catch {
-        break;
+        // Timeout or network blip -> cool down briefly and jump to next model immediately
+        setCooldown(coolKey, 120_000);
+        continue;
       }
     }
   }
 
-  // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Qwen, Llama, Mistral) ----
+  // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Llama 70B, Mistral) ----
   if (openRouterKey) {
-    onProgress?.('עובר ל-OpenRouter...', 'OpenRouter');
     const orModels = await discoverOpenRouterFreeModels(openRouterKey);
-    for (const modelId of orModels.slice(0, 4)) {
+    for (const modelId of orModels.slice(0, 2)) {
       const tagged = `openrouter:${modelId}`;
+      if (isOnCooldown(tagged)) continue;
+
       const label = formatModelDisplayName(tagged);
       onProgress?.(`כותב עם ${label}...`, label);
       try {
@@ -927,6 +992,11 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         if (errorMessage) lastError = errorMessage;
         if (status === 429) {
           sawQuotaLimit = true;
+          setCooldown(tagged, 180_000);
+          continue;
+        }
+        if (status === 404) {
+          setCooldown(tagged, 600_000);
           continue;
         }
         if (status === 401 || status === 403) {
@@ -934,17 +1004,19 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           break;
         }
       } catch {
-        break;
+        setCooldown(tagged, 120_000);
+        continue;
       }
     }
   }
 
   // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Llama 70B, Llama 4 Maverick, Kimi K2) ----
   if (groqKey) {
-    onProgress?.('עובר ל-Groq...', 'Groq');
     const groqModels = await discoverGroqModels(groqKey);
-    for (const modelId of groqModels.slice(0, 4)) {
+    for (const modelId of groqModels.slice(0, 3)) {
       const tagged = `groq:${modelId}`;
+      if (isOnCooldown(tagged)) continue;
+
       const label = formatModelDisplayName(tagged);
       onProgress?.(`כותב עם ${label}...`, label);
       try {
@@ -964,6 +1036,11 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         if (errorMessage) lastError = errorMessage;
         if (status === 429) {
           sawQuotaLimit = true;
+          setCooldown(tagged, 180_000);
+          continue;
+        }
+        if (status === 404) {
+          setCooldown(tagged, 600_000);
           continue;
         }
         if (status === 401 || status === 403) {
@@ -971,7 +1048,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           break;
         }
       } catch {
-        break;
+        setCooldown(tagged, 120_000);
+        continue;
       }
     }
   }
