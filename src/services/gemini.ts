@@ -1,3 +1,4 @@
+import curatedData from '../data/curatedLines.json';
 import fallbackBank from '../data/fallbackMessages.json';
 import {
   formatModelDisplayName,
@@ -13,6 +14,7 @@ import {
 import {
   getCachedGeneration,
   loadDetectedModel,
+  loadLikedExamples,
   saveDetectedModel,
   setCachedGeneration,
 } from './storage';
@@ -687,6 +689,43 @@ function buildSystemInstruction(writingStyle: string, personalContext: string): 
   return rules.join('\n');
 }
 
+const VIBE_CURATED_CATEGORIES: Record<VibeType, string[]> = {
+  edgy: ['custom-gold', 'bold-edgy', 'all-in-one'],
+  playful: ['witty', 'spicy-compliments', 'custom-gold'],
+  romantic: ['romantic-twist', 'all-in-one', 'flirty-wink'],
+  appreciation: ['daily-short', 'romantic-twist'],
+  missing: ['daily-short', 'romantic-twist', 'all-in-one'],
+};
+
+function sampleRandom<T>(arr: T[], count: number): T[] {
+  const copy = [...arr];
+  const out: T[] = [];
+  while (copy.length > 0 && out.length < count) {
+    const idx = Math.floor(Math.random() * copy.length);
+    out.push(copy.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+/**
+ * Picks up to 3 concise Few-Shot style examples:
+ * prioritizes user-starred messages first, then vibe-matched curated lines.
+ */
+function pickFewShotExamples(vibe: VibeType): string[] {
+  const liked = loadLikedExamples().map((t) => t.replace(/\s+/g, ' ').slice(0, 180));
+  const pickedLiked = sampleRandom(liked, Math.min(2, liked.length));
+
+  const targetCategories = new Set(VIBE_CURATED_CATEGORIES[vibe] || ['custom-gold']);
+  const curatedPool = (curatedData.lines as Array<{ categoryId: string; text: string }>)
+    .filter((l) => targetCategories.has(l.categoryId))
+    .map((l) => l.text);
+
+  const needed = Math.max(0, 3 - pickedLiked.length);
+  const pickedCurated = sampleRandom(curatedPool, needed);
+
+  return [...pickedLiked, ...pickedCurated];
+}
+
 function buildUserPrompt(
   mode: MessageMode,
   vibe: VibeType,
@@ -705,8 +744,17 @@ function buildUserPrompt(
     `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
   ];
 
+  const examples = pickFewShotExamples(vibe);
+  if (examples.length > 0) {
+    parts.push(
+      '',
+      'דוגמאות לטון, לקצב ולהומור שהבעל אוהב (קח השראה מהסגנון וכתוב משהו חדש ומקורי, אל תעתיק):',
+      ...examples.map((ex, i) => `${i + 1}. "${ex}"`)
+    );
+  }
+
   if (personalNote.trim()) {
-    parts.push(`הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
+    parts.push('', `הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
   }
 
   const recentOpenings = recentHistory

@@ -6,6 +6,7 @@ const KEYS = {
   DRAFT: 'letalya_draft_v1',
   CACHE: 'letalya_gen_cache_v1',
   DETECTED_MODEL: 'letalya_detected_model_v1',
+  LIKED_EXAMPLES: 'letalya_liked_examples_v1',
 } as const;
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -157,3 +158,27 @@ export function clearGenerationCache(): void {
   localStorage.removeItem(KEYS.CACHE);
   localStorage.removeItem(KEYS.DETECTED_MODEL);
 }
+
+export function loadLikedExamples(): string[] {
+  try {
+    const raw = localStorage.getItem(KEYS.LIKED_EXAMPLES);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleLikedExample(text: string): { list: string[]; liked: boolean } {
+  const clean = text.trim();
+  if (!clean) return { list: loadLikedExamples(), liked: false };
+  const current = loadLikedExamples();
+  const exists = current.includes(clean);
+  const next = exists
+    ? current.filter((item) => item !== clean)
+    : [clean, ...current].slice(0, 20);
+  localStorage.setItem(KEYS.LIKED_EXAMPLES, JSON.stringify(next));
+  return { list: next, liked: !exists };
+}
+

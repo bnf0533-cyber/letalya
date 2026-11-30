@@ -6,6 +6,7 @@ import {
   Heart,
   RefreshCw,
   Sparkles,
+  Star,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ interface ComposeViewProps {
   activeModelLabel: string | null;
   hasApiKey: boolean;
   copied: boolean;
+  isLiked: boolean;
   onModeChange: (mode: MessageMode) => void;
   onVibeChange: (vibe: VibeType) => void;
   onPersonalNoteChange: (note: string) => void;
@@ -42,6 +44,7 @@ interface ComposeViewProps {
   onGenerate: (forceRegenerate?: boolean) => void;
   onSendWhatsApp: () => void;
   onCopy: () => void;
+  onToggleLike: () => void;
   onOpenSettings: () => void;
 }
 
@@ -100,6 +103,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   activeModelLabel,
   hasApiKey,
   copied,
+  isLiked,
   onModeChange,
   onVibeChange,
   onPersonalNoteChange,
@@ -107,6 +111,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   onGenerate,
   onSendWhatsApp,
   onCopy,
+  onToggleLike,
   onOpenSettings,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -282,10 +287,25 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-[11px] text-[#7F7670] tabular-nums">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] text-[#7F7670] tabular-nums ml-1">
               {words} {words === 1 ? 'מילה' : 'מילים'}
             </span>
+            <button
+              id="like-example-btn"
+              type="button"
+              onClick={onToggleLike}
+              disabled={!text.trim() || isGenerating}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all active:scale-95 disabled:opacity-40 ${
+                isLiked
+                  ? 'text-amber-300 bg-amber-500/15'
+                  : 'text-[#BEB3AB] hover:text-amber-300 hover:bg-white/[0.06]'
+              }`}
+              title="אהבתי — שמור כדוגמה ללמידת ה-AI"
+            >
+              <Star className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-300' : ''}`} />
+              <span>{isLiked ? 'נלמד' : 'אהבתי'}</span>
+            </button>
             <button
               id="copy-message-btn"
               type="button"

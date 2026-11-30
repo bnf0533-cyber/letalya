@@ -17,9 +17,11 @@ import {
   deleteSentMessage,
   loadDraft,
   loadHistory,
+  loadLikedExamples,
   loadSettings,
   saveDraft,
   saveSettings,
+  toggleLikedExample,
 } from './services/storage';
 import { buildWhatsAppUrl } from './services/whatsapp';
 import type {
@@ -63,6 +65,7 @@ export function App() {
   const [selectedLinesCategory, setSelectedLinesCategory] = useState<string>('all');
   const [settings, setSettings] = useState<UserSettings>(() => loadSettings());
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
+  const [likedExamples, setLikedExamples] = useState<string[]>(() => loadLikedExamples());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatingStatus, setGeneratingStatus] = useState<string | null>(null);
@@ -434,6 +437,7 @@ export function App() {
                 (settings.groqApiKey ?? '').trim()
             )}
             copied={copied}
+            isLiked={likedExamples.includes(draft.text.trim())}
             onModeChange={handleModeChange}
             onVibeChange={handleVibeChange}
             onPersonalNoteChange={handlePersonalNoteChange}
@@ -441,6 +445,15 @@ export function App() {
             onGenerate={handleRegenerate}
             onSendWhatsApp={handleSendWhatsApp}
             onCopy={() => void handleCopyText(draft.text)}
+            onToggleLike={() => {
+              const { list, liked } = toggleLikedExample(draft.text);
+              setLikedExamples(list);
+              showToast(
+                liked
+                  ? 'נשמר כדוגמה ⭐ ה-AI ילמד מהסגנון הזה!'
+                  : 'הוסר מרשימת הדוגמאות ללמידה'
+              );
+            }}
             onOpenSettings={() => setIsSettingsOpen(true)}
           />
         ) : activeTab === 'lines' ? (
