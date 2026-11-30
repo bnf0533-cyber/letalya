@@ -52,7 +52,8 @@ const STATIC_GROQ_MODELS = [
 ];
 
 // Fast-path speed caches (in-memory per session)
-const REQUEST_TIMEOUT_MS = 8000;
+const GEMINI_TIMEOUT_MS = 22000;
+const FAST_PROVIDER_TIMEOUT_MS = 15000;
 const modelCooldownUntil = new Map<string, number>();
 let cachedOpenRouterModels: string[] | null = null;
 let cachedGroqModels: string[] | null = null;
@@ -75,7 +76,7 @@ function setCooldown(id: string, ms: number): void {
 async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = REQUEST_TIMEOUT_MS
+  timeoutMs = FAST_PROVIDER_TIMEOUT_MS
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -389,17 +390,21 @@ async function callSingleGeminiModel(
 ): Promise<{ text?: string; status: number; errorMessage?: string }> {
   const cleanModel = modelId.replace(/^models\//, '');
   const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetchWithTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        maxOutputTokens: mode === 'letter' ? 1400 : 512,
-      },
-    }),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          maxOutputTokens: mode === 'letter' ? 4096 : 1024,
+        },
+      }),
+    },
+    GEMINI_TIMEOUT_MS
+  );
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -759,12 +764,29 @@ function sampleRandom<T>(arr: T[], count: number): T[] {
 }
 
 /**
- * Picks up to 3 concise Few-Shot style examples:
- * prioritizes user-starred messages first, then vibe-matched curated lines.
+ * Picks concise Few-Shot style examples matched to BOTH mode length and vibe:
+ * - For 'pulse': uses short 1-2 sentence liked examples + curated lines.
+ * - For 'letter': uses ONLY full-length liked letters (or 1 vibe-matched letter example)
+ *   so short 1-sentence examples never shrink a 120-word love letter down to 20 words!
  */
-function pickFewShotExamples(vibe: VibeType): string[] {
-  const liked = loadLikedExamples().map((t) => t.replace(/\s+/g, ' ').slice(0, 180));
-  const pickedLiked = sampleRandom(liked, Math.min(2, liked.length));
+function pickFewShotExamples(mode: MessageMode, vibe: VibeType): string[] {
+  const liked = loadLikedExamples();
+
+  if (mode === 'letter') {
+    const longLiked = liked.filter((t) => t.trim().length >= 220);
+    if (longLiked.length > 0) {
+      return sampleRandom(longLiked, Math.min(2, longLiked.length));
+    }
+    const letterPool = (fallbackBank as FallbackItem[])
+      .filter((item) => item.mode === 'letter' && item.vibe === vibe)
+      .map((item) => item.text);
+    return sampleRandom(letterPool, 1);
+  }
+
+  const shortLiked = liked
+    .filter((t) => t.trim().length < 220)
+    .map((t) => t.replace(/\s+/g, ' ').slice(0, 180));
+  const pickedLiked = sampleRandom(shortLiked, Math.min(2, shortLiked.length));
 
   const targetCategories = new Set(VIBE_CURATED_CATEGORIES[vibe] || ['custom-gold']);
   const curatedPool = (curatedData.lines as Array<{ categoryId: string; text: string }>)
@@ -786,20 +808,20 @@ function buildUserPrompt(
 ): string {
   const lengthRule =
     mode === 'letter'
-      ? 'מכתב יומי אמיתי וקרוב (2 עד 3 פסקאות קצרות, בערך 100 עד 140 מילים).'
-      : 'הודעת וואטסאפ קצרה וטבעית (1 עד 2 משפטים בלבד).';
+      ? 'מכתב אהבה יומי מלא (חובה: 2 עד 3 פסקאות, בין 110 ל-150 מילים! אל תכתוב הודעה קצרה של משפט אחד).'
+      : 'הודעת וואטסאפ קצרה וטבעית (1 עד 2 משפטים בלבד, עד 35 מילים).';
 
   const parts: string[] = [
     `הזמן והיום עכשיו: ${timeLabel}.`,
-    `סוג ההודעה: ${lengthRule}`,
+    `סוג ההודעה והאורך: ${lengthRule}`,
     `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
   ];
 
-  const examples = pickFewShotExamples(vibe);
+  const examples = pickFewShotExamples(mode, vibe);
   if (examples.length > 0) {
     parts.push(
       '',
-      'דוגמאות לטון, לקצב ולהומור שהבעל אוהב (קח השראה מהסגנון וכתוב משהו חדש ומקורי, אל תעתיק):',
+      'דוגמה לטון ולקצב שהבעל אוהב (קח השראה מהסגנון וכתוב משהו חדש ומקורי, אל תעתיק):',
       ...examples.map((ex, i) => `${i + 1}. "${ex}"`)
     );
   }
@@ -895,163 +917,179 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
   let sawQuotaLimit = false;
   let lastError = '';
+  let attemptedAnyModel = false;
 
-  // ---- STAGE 1: Google Gemini (Strong Models First) ----
-  if (geminiKey) {
-    let candidates: string[] = [];
-    if (modelChoice !== 'auto') {
-      candidates.push(modelChoice);
-    } else {
-      const cachedBest = loadDetectedModel(geminiKey);
-      if (cachedBest && !isOnCooldown(`gemini:${cachedBest}`)) {
-        candidates.push(cachedBest);
-      }
-    }
-
-    // Only call ListModels if we don't already have a ready, non-cooled-down cached model
-    if (candidates.length === 0) {
-      onProgress?.('בודק מודלים זמינים ב-Gemini...', 'Gemini');
-      const { models: discovered } = await discoverModelsForKey(geminiKey);
-      if (discovered.length > 0) {
-        candidates = Array.from(new Set([...candidates, ...discovered]));
-      }
-    }
-
-    candidates = Array.from(new Set([...candidates, ...STATIC_GEMINI_STRONG]));
-
-    if (hasSecondaryProviders) {
-      candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
-    }
-
-    for (const modelId of candidates.slice(0, hasSecondaryProviders ? 3 : 6)) {
-      const coolKey = `gemini:${modelId}`;
-      if (isOnCooldown(coolKey)) continue;
-
-      const label = formatModelDisplayName(modelId);
-      onProgress?.(`כותב עם ${label}...`, label);
-      try {
-        const { text, status, errorMessage } = await callSingleGeminiModel(
-          modelId,
-          geminiKey,
-          systemInstruction,
-          userPrompt,
-          mode
-        );
-
-        if (text) {
-          if (modelChoice === 'auto') saveDetectedModel(geminiKey, modelId);
-          setCachedGeneration(cacheKey, text, modelId);
-          return { text, source: 'ai', modelUsed: modelId, fallbackReason: null };
+  const runWaterfallPass = async (): Promise<GenerationResult | null> => {
+    // ---- STAGE 1: Google Gemini (Strong Models First) ----
+    if (geminiKey) {
+      let candidates: string[] = [];
+      if (modelChoice !== 'auto') {
+        candidates.push(modelChoice);
+      } else {
+        const cachedBest = loadDetectedModel(geminiKey);
+        if (cachedBest && !isOnCooldown(`gemini:${cachedBest}`)) {
+          candidates.push(cachedBest);
         }
+      }
 
-        if (errorMessage) lastError = errorMessage;
-        if (status === 429) {
-          sawQuotaLimit = true;
-          setCooldown(coolKey, 180_000); // 3 min cooldown
+      if (candidates.length === 0) {
+        onProgress?.('בודק מודלים זמינים ב-Gemini...', 'Gemini');
+        const { models: discovered } = await discoverModelsForKey(geminiKey);
+        if (discovered.length > 0) {
+          candidates = Array.from(new Set([...candidates, ...discovered]));
+        }
+      }
+
+      candidates = Array.from(new Set([...candidates, ...STATIC_GEMINI_STRONG]));
+
+      if (hasSecondaryProviders) {
+        candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
+      }
+
+      for (const modelId of candidates.slice(0, hasSecondaryProviders ? 3 : 6)) {
+        const coolKey = `gemini:${modelId}`;
+        if (isOnCooldown(coolKey)) continue;
+
+        attemptedAnyModel = true;
+        const label = formatModelDisplayName(modelId);
+        onProgress?.(`כותב עם ${label}...`, label);
+        try {
+          const { text, status, errorMessage } = await callSingleGeminiModel(
+            modelId,
+            geminiKey,
+            systemInstruction,
+            userPrompt,
+            mode
+          );
+
+          if (text) {
+            if (modelChoice === 'auto') saveDetectedModel(geminiKey, modelId);
+            setCachedGeneration(cacheKey, text, modelId);
+            return { text, source: 'ai', modelUsed: modelId, fallbackReason: null };
+          }
+
+          if (errorMessage) lastError = errorMessage;
+          if (status === 429) {
+            sawQuotaLimit = true;
+            setCooldown(coolKey, 45_000); // Short 45s cooldown only on real 429
+            continue;
+          }
+          if (status === 404) {
+            setCooldown(coolKey, 300_000);
+            continue;
+          }
+          if (status === 401 || (status === 400 && errorMessage && /api key/i.test(errorMessage))) {
+            lastError = 'מפתח Gemini לא תקין';
+            break;
+          }
+        } catch {
+          // Do not lock out model on transient timeout — just try next
           continue;
         }
-        if (status === 403 || status === 404) {
-          setCooldown(coolKey, 600_000); // 10 min cooldown
-          continue;
-        }
-        if (status === 401 || (status === 400 && errorMessage && /api key/i.test(errorMessage))) {
-          lastError = 'מפתח Gemini לא תקין';
-          break;
-        }
-      } catch {
-        // Timeout or network blip -> cool down briefly and jump to next model immediately
-        setCooldown(coolKey, 120_000);
-        continue;
       }
     }
+
+    // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Llama 70B, Mistral) ----
+    if (openRouterKey) {
+      const orModels = await discoverOpenRouterFreeModels(openRouterKey);
+      for (const modelId of orModels.slice(0, 3)) {
+        const tagged = `openrouter:${modelId}`;
+        if (isOnCooldown(tagged)) continue;
+
+        attemptedAnyModel = true;
+        const label = formatModelDisplayName(tagged);
+        onProgress?.(`כותב עם ${label}...`, label);
+        try {
+          const { text, status, errorMessage } = await callOpenRouterModel(
+            modelId,
+            openRouterKey,
+            systemInstruction,
+            userPrompt,
+            mode
+          );
+
+          if (text) {
+            setCachedGeneration(cacheKey, text, tagged);
+            return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+          }
+
+          if (errorMessage) lastError = errorMessage;
+          if (status === 429) {
+            sawQuotaLimit = true;
+            setCooldown(tagged, 45_000);
+            continue;
+          }
+          if (status === 404) {
+            setCooldown(tagged, 300_000);
+            continue;
+          }
+          if (status === 401 || status === 403) {
+            lastError = 'מפתח OpenRouter לא תקין';
+            break;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+
+    // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Llama 70B, Llama 4 Maverick, Kimi K2) ----
+    if (groqKey) {
+      const groqModels = await discoverGroqModels(groqKey);
+      for (const modelId of groqModels.slice(0, 3)) {
+        const tagged = `groq:${modelId}`;
+        if (isOnCooldown(tagged)) continue;
+
+        attemptedAnyModel = true;
+        const label = formatModelDisplayName(tagged);
+        onProgress?.(`כותב עם ${label}...`, label);
+        try {
+          const { text, status, errorMessage } = await callGroqModel(
+            modelId,
+            groqKey,
+            systemInstruction,
+            userPrompt,
+            mode
+          );
+
+          if (text) {
+            setCachedGeneration(cacheKey, text, tagged);
+            return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+          }
+
+          if (errorMessage) lastError = errorMessage;
+          if (status === 429) {
+            sawQuotaLimit = true;
+            setCooldown(tagged, 45_000);
+            continue;
+          }
+          if (status === 404) {
+            setCooldown(tagged, 300_000);
+            continue;
+          }
+          if (status === 401 || status === 403) {
+            lastError = 'מפתח Groq לא תקין';
+            break;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+
+    return null;
+  };
+
+  let passResult = await runWaterfallPass();
+
+  // Never jump straight to local bank just because every model was sitting on cooldown
+  if (!passResult && !attemptedAnyModel) {
+    modelCooldownUntil.clear();
+    passResult = await runWaterfallPass();
   }
 
-  // ---- STAGE 2: OpenRouter Free Models (DeepSeek, Llama 70B, Mistral) ----
-  if (openRouterKey) {
-    const orModels = await discoverOpenRouterFreeModels(openRouterKey);
-    for (const modelId of orModels.slice(0, 2)) {
-      const tagged = `openrouter:${modelId}`;
-      if (isOnCooldown(tagged)) continue;
-
-      const label = formatModelDisplayName(tagged);
-      onProgress?.(`כותב עם ${label}...`, label);
-      try {
-        const { text, status, errorMessage } = await callOpenRouterModel(
-          modelId,
-          openRouterKey,
-          systemInstruction,
-          userPrompt,
-          mode
-        );
-
-        if (text) {
-          setCachedGeneration(cacheKey, text, tagged);
-          return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
-        }
-
-        if (errorMessage) lastError = errorMessage;
-        if (status === 429) {
-          sawQuotaLimit = true;
-          setCooldown(tagged, 180_000);
-          continue;
-        }
-        if (status === 404) {
-          setCooldown(tagged, 600_000);
-          continue;
-        }
-        if (status === 401 || status === 403) {
-          lastError = 'מפתח OpenRouter לא תקין';
-          break;
-        }
-      } catch {
-        setCooldown(tagged, 120_000);
-        continue;
-      }
-    }
-  }
-
-  // ---- STAGE 3: Groq (Ultra-Fast Generous Free Tier: Llama 70B, Llama 4 Maverick, Kimi K2) ----
-  if (groqKey) {
-    const groqModels = await discoverGroqModels(groqKey);
-    for (const modelId of groqModels.slice(0, 3)) {
-      const tagged = `groq:${modelId}`;
-      if (isOnCooldown(tagged)) continue;
-
-      const label = formatModelDisplayName(tagged);
-      onProgress?.(`כותב עם ${label}...`, label);
-      try {
-        const { text, status, errorMessage } = await callGroqModel(
-          modelId,
-          groqKey,
-          systemInstruction,
-          userPrompt,
-          mode
-        );
-
-        if (text) {
-          setCachedGeneration(cacheKey, text, tagged);
-          return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
-        }
-
-        if (errorMessage) lastError = errorMessage;
-        if (status === 429) {
-          sawQuotaLimit = true;
-          setCooldown(tagged, 180_000);
-          continue;
-        }
-        if (status === 404) {
-          setCooldown(tagged, 600_000);
-          continue;
-        }
-        if (status === 401 || status === 403) {
-          lastError = 'מפתח Groq לא תקין';
-          break;
-        }
-      } catch {
-        setCooldown(tagged, 120_000);
-        continue;
-      }
-    }
+  if (passResult) {
+    return passResult;
   }
 
   // ---- STAGE 4: Curated Local Hebrew Bank ----
