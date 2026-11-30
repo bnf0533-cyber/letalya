@@ -10,16 +10,13 @@ const GEMINI_TIMEOUT_MS = 22000;
 const FAST_PROVIDER_TIMEOUT_MS = 15000;
 
 export const STATIC_GEMINI_STRONG = [
-  'gemini-4-carbon',
-  'gemini-4-neon',
   'gemini-4-hydrogen',
-  'gemini-3.1-pro-preview',
-  'gemini-3-pro-preview',
-  'gemini-2.5-pro',
   'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3-flash-preview',
   'gemini-2.5-flash',
+  'gemini-4-neon',
+  'gemini-4-carbon',
 ];
 
 const STATIC_OPENROUTER_FREE = [
@@ -82,21 +79,21 @@ function scoreGeminiModel(id: string): number {
   }
   if (!name.startsWith('gemini-')) return -1;
 
-  if (name.includes('gemini-4-carbon')) return 1000;
-  if (name.includes('gemini-4-neon')) return 950;
-  if (name.includes('gemini-4-argon')) return 920;
-  if (name.includes('gemini-4-hydrogen')) return 900;
-  if (name.includes('gemini-3.8-flash')) return 850;
-  if (name.includes('gemini-3.6-flash')) return 830;
-  if (name.includes('gemini-3.1-pro')) return 820;
-  if (name.includes('gemini-3-pro')) return 800;
-  if (name.includes('gemini-2.5-pro')) return 780;
-  if (name.includes('gemini-3.5-flash') && !name.includes('lite')) return 760;
-  if (name.includes('gemini-3-flash') && !name.includes('lite')) return 740;
-  if (name.includes('gemini-2.5-flash') && !name.includes('lite')) return 700;
+  // Prioritize strongest models available on BOTH Free & Paid API tiers first!
+  // (Paid-only models like carbon/neon/argon return 429 limit:0 on Free Tier keys)
+  if (name.includes('gemini-4-hydrogen')) return 1000;
+  if (name.includes('gemini-3.8-flash') && !name.includes('lite')) return 960;
+  if (name.includes('gemini-3.6-flash') && !name.includes('lite')) return 930;
+  if (name.includes('gemini-3.5-flash') && !name.includes('lite')) return 910;
+  if (name.includes('gemini-3-flash') && !name.includes('lite')) return 890;
+  if (name.includes('gemini-2.5-flash') && !name.includes('lite')) return 860;
+  if (name.includes('gemini-4-neon')) return 750;
+  if (name.includes('gemini-4-carbon')) return 740;
+  if (name.includes('gemini-4-argon')) return 730;
+  if (name.includes('gemini-3.1-pro')) return 720;
+  if (name.includes('gemini-2.5-pro')) return 700;
   if (name.includes('gemini-2.0-flash') && !name.includes('lite')) return 550;
   if (name.includes('flash-lite')) return 300;
-  if (name.includes('pro')) return 650;
   if (name.includes('flash')) return 500;
   return 100;
 }

@@ -255,7 +255,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
         candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
       }
 
-      for (const modelId of candidates.slice(0, hasSecondaryProviders ? 3 : 6)) {
+      for (const modelId of candidates.slice(0, 6)) {
         const coolKey = `gemini:${modelId}`;
         if (isOnCooldown(coolKey)) continue;
 
@@ -277,8 +277,14 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           }
           if (errorMessage) lastError = errorMessage;
           if (status === 429) {
-            sawQuotaLimit = true;
-            setCooldown(coolKey, 45_000);
+            const isPaidOnlyLimitZero = Boolean(errorMessage && /limit:\s*0/i.test(errorMessage));
+            if (isPaidOnlyLimitZero) {
+              // Model is paid-only (limit: 0 on Free Tier) — skip for 24h immediately
+              setCooldown(coolKey, 86_400_000);
+            } else {
+              sawQuotaLimit = true;
+              setCooldown(coolKey, 45_000);
+            }
             continue;
           }
           if (status === 404) {
