@@ -415,7 +415,7 @@ export function App() {
       </header>
 
       {/* Main Scrollable Content */}
-      <main className="flex-1 px-4 pt-4 pb-24">
+      <main className="flex-1 px-4 pt-4 pb-32">
         {activeTab === 'compose' ? (
           <ComposeView
             mode={draft.mode}

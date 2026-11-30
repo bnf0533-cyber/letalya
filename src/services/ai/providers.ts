@@ -164,7 +164,7 @@ export async function callGeminiModel(
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
         generationConfig: {
-          maxOutputTokens: mode === 'letter' ? 4096 : 1024,
+          maxOutputTokens: mode === 'letter' ? 8192 : 2048,
         },
       }),
     },
