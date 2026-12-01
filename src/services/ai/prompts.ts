@@ -14,10 +14,14 @@ export const VIBE_PROMPT_MAP: Record<VibeType, string> = {
   appreciation: 'הערכה אמיתית וכנה על מי שהיא ועל הדברים הקטנים והגדולים ביום-יום',
   missing: 'געגוע פשוט ואמיתי. הרצון להיות איתה כבר ולהיפגש',
   edgy: 'שילוב חד של אהבה עמוקה ומשיכה אמיתית לאשתו, עם פלרטוט גברי בטוח בעצמו ופאנץ׳ עוקצני-עצמי מצחיק בסוף (כמו "את הבוסית", "אין לי סיכוי לנצח בוויכוח", "מוציאה אותי מריכוז בשתי שניות", "מפילה אותי בחיוך אחד ואז משחקת אותה תמימה"). חם, אמיתי, שנון, מכבד ובלי קיטש',
+  intimate: 'סקסי, רומנטי, מושך ומזמין לקרבה ולמיטה בצורה יפה, אלגנטית ובטוחה בעצמה. בשום אופן לא נואש, לא מתחנן ולא גס — אלא גברי, חם, יוצר ציפייה ותשוקה עדינה ומכבדת כלפי אשתו (כמו הרצון לסגור את הדלת על כל העולם ולהיות רק איתה לבד)',
+  custom: 'חופשי וטבעי — נסח בדיוק לפי מה שהבעל ביקש בהערה האישית למטה, בטון החם, הטבעי והאותנטי שלו בלי להוסיף קיטש מיותר',
 };
 
 const VIBE_CURATED_CATEGORIES: Record<VibeType, string[]> = {
   edgy: ['custom-gold', 'bold-edgy', 'all-in-one'],
+  intimate: ['flirty-wink', 'bold-edgy', 'all-in-one'],
+  custom: ['daily-short', 'romantic-twist'],
   playful: ['witty', 'spicy-compliments', 'custom-gold'],
   romantic: ['romantic-twist', 'all-in-one', 'flirty-wink'],
   appreciation: ['daily-short', 'romantic-twist'],
@@ -195,7 +199,7 @@ export function buildUserPrompt(
     `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
   ];
 
-  const examples = pickFewShotExamples(mode, vibe);
+  const examples = vibe === 'custom' ? [] : pickFewShotExamples(mode, vibe);
   if (examples.length > 0) {
     parts.push(
       '',
@@ -205,7 +209,12 @@ export function buildUserPrompt(
   }
 
   if (personalNote.trim()) {
-    parts.push('', `הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`);
+    parts.push(
+      '',
+      vibe === 'custom'
+        ? `הבקשה המרכזית של הבעל להודעה הזו (בסס את כל ההודעה בדיוק על זה, בצורה טבעית וחמה): "${personalNote.trim()}".`
+        : `הקשר ספציפי לעכשיו לשלב בטבעיות (בלי להישמע מאולץ): "${personalNote.trim()}".`
+    );
   }
 
   const recentOpenings = recentHistory

@@ -220,9 +220,15 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
                 onGenerate(true);
               }
             }}
-            placeholder='הערה אישית לשילוב (אופציונלי, למשל: "היה לה יום עמוס")'
-            maxLength={120}
-            className="w-full rounded-xl bg-[#151821]/85 border border-white/[0.08] px-3.5 py-2.5 pl-9 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors"
+            placeholder={
+              vibe === 'custom'
+                ? 'כתוב כאן מה תרצה שה-AI ינסח לה (למשל: "תגיד לה שהערב אני מפנק אותה")'
+                : 'הערה אישית לשילוב (אופציונלי, למשל: "היה לה יום עמוס")'
+            }
+            maxLength={220}
+            className={`w-full rounded-xl bg-[#151821]/85 border px-3.5 py-2.5 pl-9 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors ${
+              vibe === 'custom' ? 'border-[#E2B48C]/45' : 'border-white/[0.08]'
+            }`}
           />
           {personalNote && (
             <button
