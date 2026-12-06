@@ -90,6 +90,35 @@ export function addSentMessage(message: SentMessage): SentMessage[] {
   return updated;
 }
 
+/**
+ * If an identical 'generated' entry already exists in recent history, upgrades it
+ * to 'sent' (updating timestamp) instead of creating a duplicate card.
+ */
+export function markOrAddSentMessage(message: SentMessage): SentMessage[] {
+  const current = loadHistory();
+  const normalized = message.text.trim();
+  const existingIdx = current.findIndex(
+    (item) => item.status === 'generated' && item.text.trim() === normalized
+  );
+
+  if (existingIdx !== -1) {
+    const upgraded: SentMessage = {
+      ...current[existingIdx],
+      ...message,
+      id: current[existingIdx].id,
+      status: 'sent',
+      timestamp: Date.now(),
+    };
+    const next = [upgraded, ...current.filter((_, idx) => idx !== existingIdx)];
+    saveHistory(next);
+    return next;
+  }
+
+  const next = [{ ...message, status: 'sent' as const }, ...current];
+  saveHistory(next);
+  return next;
+}
+
 export function deleteSentMessage(id: string): SentMessage[] {
   const updated = loadHistory().filter((item) => item.id !== id);
   saveHistory(updated);

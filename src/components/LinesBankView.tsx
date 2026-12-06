@@ -67,6 +67,7 @@ export const LinesBankView: React.FC<LinesBankViewProps> = ({
   const sentMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of history) {
+      if (item.status === 'generated') continue;
       const key = normalizeText(item.text);
       const existing = map.get(key);
       if (!existing || item.timestamp > existing) {

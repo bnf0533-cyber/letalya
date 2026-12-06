@@ -32,6 +32,7 @@ export interface SentMessage {
   vibe: VibeType;
   timestamp: number;
   source: MessageSource;
+  status?: 'sent' | 'generated';
   modelUsed?: string;
   personalNote?: string;
 }

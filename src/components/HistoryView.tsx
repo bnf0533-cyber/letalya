@@ -6,10 +6,12 @@ import {
   MessageCircleHeart,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import {
+  formatModelDisplayName,
   MODE_LABELS,
   VIBE_OPTIONS,
   type MessageMode,
@@ -85,21 +87,37 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onCopyText,
 }) => {
   const [query, setQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | MessageMode>('all');
+  const [filterMode, setFilterMode] = useState<
+    'all' | 'sent' | 'generated' | MessageMode
+  >('all');
+
+  const sentHistory = useMemo(
+    () => history.filter((item) => item.status !== 'generated'),
+    [history]
+  );
+
+  const generatedCount = history.length - sentHistory.length;
 
   const todayStats = useMemo(() => {
     const now = Date.now();
-    const todayItems = history.filter((item) => isSameDay(item.timestamp, now));
+    const todayItems = sentHistory.filter((item) => isSameDay(item.timestamp, now));
     const lettersToday = todayItems.filter((item) => item.mode === 'letter').length;
     const pulsesToday = todayItems.filter((item) => item.mode === 'pulse').length;
-    const streak = computeStreakDays(history);
+    const streak = computeStreakDays(sentHistory);
     return { lettersToday, pulsesToday, streak, totalToday: todayItems.length };
-  }, [history]);
+  }, [sentHistory]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return history.filter((item) => {
-      if (filterMode !== 'all' && item.mode !== filterMode) return false;
+      if (filterMode === 'sent' && item.status === 'generated') return false;
+      if (filterMode === 'generated' && item.status !== 'generated') return false;
+      if (
+        (filterMode === 'letter' || filterMode === 'pulse') &&
+        item.mode !== filterMode
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.text.toLowerCase().includes(q) ||
@@ -189,12 +207,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {(
             [
               { id: 'all', label: `הכל (${history.length})` },
-              { id: 'letter', label: 'מכתבים יומיים' },
-              { id: 'pulse', label: 'הודעות קצרות' },
+              { id: 'sent', label: `נשלחו (${sentHistory.length})` },
+              { id: 'generated', label: `נוצרו ע״י AI (${generatedCount})` },
+              { id: 'letter', label: 'מכתבים' },
+              { id: 'pulse', label: 'קצרות' },
             ] as const
           ).map((pill) => {
             const active = filterMode === pill.id;
@@ -203,7 +223,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 key={pill.id}
                 type="button"
                 onClick={() => setFilterMode(pill.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 border ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 border ${
                   active
                     ? 'bg-[#8E2336] border-[#C7475D]/50 text-[#F5EFEA]'
                     : 'bg-white/[0.03] border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA]'
@@ -222,12 +242,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <MessageCircleHeart className="w-8 h-8 text-[#9E2A3B]/80" />
           <p className="text-sm font-medium text-[#F5EFEA]">
             {history.length === 0
-              ? 'עדיין לא נשלחו הודעות מהאפליקציה'
+              ? 'עדיין אין הודעות בהיסטוריה'
               : 'לא נמצאו הודעות תואמות לחיפוש'}
           </p>
           <p className="text-xs text-[#9A8F88] max-w-[260px]">
             {history.length === 0
-              ? 'ברגע שתלחץ על "שלח בוואטסאפ", ההודעה תישמר כאן אוטומטית כדי למנוע חזרות.'
+              ? 'כל הודעה שה-AI יוצר או שאתה שולח בוואטסאפ תישמר כאן אוטומטית.'
               : 'נסה לחפש מילה אחרת או להחליף סינון.'}
           </p>
         </div>
@@ -235,6 +255,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         <div className="flex flex-col gap-3">
           {filtered.map((item) => {
             const vibeInfo = vibeMap[item.vibe];
+            const isGeneratedOnly = item.status === 'generated';
             return (
               <article
                 key={item.id}
@@ -242,6 +263,22 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    {isGeneratedOnly ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#E8C9A0]/12 border border-[#E8C9A0]/25 text-[#E8C9A0] px-2 py-0.5 font-medium">
+                        <Sparkles className="w-3 h-3" />
+                        <span>
+                          נוצר ע״י AI
+                          {item.modelUsed
+                            ? ` • ${formatModelDisplayName(item.modelUsed)}`
+                            : ''}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 px-2 py-0.5 font-medium">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>נשלח</span>
+                      </span>
+                    )}
                     <span className="rounded-md bg-[#9E2A3B]/25 text-[#F0C8B8] px-2 py-0.5 font-medium">
                       {MODE_LABELS[item.mode].title}
                     </span>

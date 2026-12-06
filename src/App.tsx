@@ -19,6 +19,7 @@ import {
   loadHistory,
   loadLikedExamples,
   loadSettings,
+  markOrAddSentMessage,
   saveDraft,
   saveSettings,
   toggleLikedExample,
@@ -143,6 +144,22 @@ export function App() {
       setGeneratingStatus(null);
       setActiveModelLabel(null);
 
+      // Automatically log every fresh AI-generated message to history so nothing is ever lost
+      if (result.source === 'ai' && !result.fromCache && result.text.trim()) {
+        const genEntry: SentMessage = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          text: result.text.trim(),
+          mode: targetMode,
+          vibe: targetVibe,
+          timestamp: Date.now(),
+          source: 'ai',
+          status: 'generated',
+          modelUsed: result.modelUsed,
+          personalNote: targetNote.trim() || undefined,
+        };
+        setHistory(addSentMessage(genEntry));
+      }
+
       if (result.fallbackReason === 'quota') {
         showToast('מכסת Gemini זמנית מלאה • נטענה הודעה מהמאגר המקומי');
       } else if (result.fallbackReason === 'offline') {
@@ -239,11 +256,12 @@ export function App() {
       vibe: draft.vibe,
       timestamp: Date.now(),
       source: draft.source,
+      status: 'sent',
       modelUsed: draft.modelUsed,
       personalNote: draft.personalNote.trim() || undefined,
     };
 
-    const nextHistory = addSentMessage(entry);
+    const nextHistory = markOrAddSentMessage(entry);
     setHistory(nextHistory);
 
     // Clear the one-time personal note so it doesn't leak into the next message
@@ -364,7 +382,8 @@ export function App() {
   };
 
   const todayCount = useMemo(
-    () => history.filter((item) => isToday(item.timestamp)).length,
+    () =>
+      history.filter((item) => item.status !== 'generated' && isToday(item.timestamp)).length,
     [history]
   );
 
