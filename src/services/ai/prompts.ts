@@ -2,6 +2,10 @@ import curatedData from '../../data/curatedLines.json';
 import fallbackBank from '../../data/fallbackMessages.json';
 import type {
   FallbackItem,
+  IntimateAngle,
+  IntimateBoldness,
+  IntimateOptions,
+  IntimateTiming,
   MessageMode,
   SentMessage,
   VibeType,
@@ -228,3 +232,66 @@ export function buildUserPrompt(
 
   return parts.join('\n');
 }
+
+const INTIMATE_BOLDNESS_MAP: Record<IntimateBoldness, string> = {
+  1: 'רמת נועזות 1 מתוך 3 (רמז עדין): עדין, רך ומרומז, יוצר סקרנות וציפייה בשקט ובאלגנטיות בלי להגיד דברים ישירות. משדר ביטחון שקט וחיבה עמוקה.',
+  2: 'רמת נועזות 2 מתוך 3 (מזמין ומגנטי): סקסי, רומנטי, חם ובטוח בעצמו. ברור שהוא רוצה את אשתו הערב במיטה ומתגעגע לקרבה שלה, אבל בקלאס גבוה, מושך ולא נואש בכלל.',
+  3: 'רמת נועזות 3 מתוך 3 (נועז וישיר): מלא תשוקה, מגנטיות וביטחון גברי ישיר ומסחרר שמצית את הדמיון. עדיין מכובד, חם, רומנטי ומכבד את אשתו — לעולם לא גס, לא בוטה, לא זול ולא מתחנן.',
+};
+
+const INTIMATE_ANGLE_MAP: Record<IntimateAngle, string> = {
+  buildup: 'בניית מתח וציפייה לערב — טיזר שגורם לה לחשוב על הלילה כבר מעכשיו ולחייך לעצמה.',
+  bedtime: 'רגע לפני שהולכים לישון — הזמנה שקטה, חמה ואינטימית לסגור את היום ואת הדלת על כל העולם.',
+  lead: 'הובלה וביטחון גברי — תחושה שהוא לוקח פיקוד על הערב ומפנק אותה, היא רק צריכה לבוא.',
+  emotional: 'רומנטי ורגשי — תשוקה וקרבה שנובעות מאהבה עמוקה, הערכה וחיבור נפשי אמיתי.',
+  tease: 'טיזר שובב עם קריצה — פלרטוט חכם, קצת עוקצני-עדין, שמושך אותה בחיוך.',
+  touch: 'געגוע למגע ולקרבה — רך, עוטף, מדגיש כמה הוא מתגעגע לחיבוק, לנשימה ולנוכחות שלה קרוב אליו.',
+};
+
+const INTIMATE_TIMING_MAP: Record<IntimateTiming, string> = {
+  midday: 'נשלח עכשיו באמצע היום כדי לבנות ציפייה לערב',
+  'heading-home': 'נשלח כשהוא עוד מעט חוזר הביתה אליה',
+  tonight: 'נשלח עכשיו בערב / בלילה לקראת הזמן השקט שלהם',
+  motzash: 'נשלח במוצאי שבת או אחרי שבוע עמוס, כפינוק משותף',
+};
+
+export function buildIntimateUserPrompt(
+  options: IntimateOptions,
+  personalNote: string,
+  recentHistory: SentMessage[],
+  timeLabel: string
+): string {
+  const lengthRule =
+    options.length === 'teaser'
+      ? 'טיזר קצר וחד לוואטסאפ (1 עד 2 משפטים בלבד, עד 30 מילים — מדויק, ממגנט ומשאיר טעם של עוד).'
+      : 'הזמנה רומנטית-סקסית מלאה (3 עד 5 משפטים, כ-50 עד 95 מילים — זורם, טבעי, חם ומפתה בלי להימרח).';
+
+  const parts: string[] = [
+    'מטרת ההודעה: הזמנה רומנטית-סקסית מבעל לאשתו טליה לקרבה ולמיטה.',
+    'כלל זהב: לעולם לא להישמע נואש, מתחנן, זול או גס. תמיד גברי, בטוח בעצמו, חם, אלגנטי, מושך ומכבד (מותאם לזוג דתי/חרדי אוהב).',
+    `הזמן והיום עכשיו: ${timeLabel}.`,
+    `תזמון מבוקש: ${INTIMATE_TIMING_MAP[options.timing]}.`,
+    `אורך מבוקש: ${lengthRule}`,
+    INTIMATE_BOLDNESS_MAP[options.boldness],
+    `זווית וסגנון ההזמנה: ${INTIMATE_ANGLE_MAP[options.angle]}`,
+  ];
+
+  if (personalNote.trim()) {
+    parts.push(
+      '',
+      `הסיטואציה / הפרומפט של הבעל (בסס ושלב את זה בטבעיות ובאמינות בתוך ההזמנה): "${personalNote.trim()}".`
+    );
+  }
+
+  const recentOpenings = recentHistory
+    .filter((m) => m.vibe === 'intimate')
+    .slice(0, 5)
+    .map((m) => m.text.replace(/\s+/g, ' ').slice(0, 45));
+
+  if (recentOpenings.length > 0) {
+    parts.push(`אל תחזור על פתיחות או ניסוחים מהזמנות אחרונות: ${recentOpenings.join(' | ')}.`);
+  }
+
+  return parts.join('\n');
+}
+

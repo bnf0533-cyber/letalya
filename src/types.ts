@@ -25,6 +25,31 @@ export type FallbackReason =
   | 'error'
   | null;
 
+export type IntimateBoldness = 1 | 2 | 3;
+
+export type IntimateAngle =
+  | 'buildup'
+  | 'bedtime'
+  | 'lead'
+  | 'emotional'
+  | 'tease'
+  | 'touch';
+
+export type IntimateTiming =
+  | 'midday'
+  | 'heading-home'
+  | 'tonight'
+  | 'motzash';
+
+export type IntimateLength = 'teaser' | 'full';
+
+export interface IntimateOptions {
+  boldness: IntimateBoldness;
+  angle: IntimateAngle;
+  timing: IntimateTiming;
+  length: IntimateLength;
+}
+
 export interface SentMessage {
   id: string;
   text: string;

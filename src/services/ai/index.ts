@@ -4,6 +4,7 @@ import {
   type FallbackItem,
   type FallbackReason,
   type GeminiModelChoice,
+  type IntimateOptions,
   type MessageMode,
   type MessageSource,
   type SentMessage,
@@ -16,7 +17,12 @@ import {
   saveDetectedModel,
   setCachedGeneration,
 } from '../storage';
-import { buildSystemInstruction, buildUserPrompt, getIsraelTimeContext } from './prompts';
+import {
+  buildIntimateUserPrompt,
+  buildSystemInstruction,
+  buildUserPrompt,
+  getIsraelTimeContext,
+} from './prompts';
 import {
   callGeminiModel,
   callGroqModel,
@@ -55,6 +61,7 @@ export interface GenerateOptions {
   recentHistory: SentMessage[];
   forceRegenerate?: boolean;
   excludeText?: string;
+  intimateOptions?: IntimateOptions;
   onProgress?: (statusText: string, modelLabel?: string) => void;
 }
 
@@ -166,6 +173,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     recentHistory,
     forceRegenerate = false,
     excludeText,
+    intimateOptions,
     onProgress,
   } = options;
 
@@ -193,15 +201,19 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
   }
 
   const timeContext = getIsraelTimeContext();
-  const cacheKey = buildCacheKey(
-    modelChoice,
-    mode,
-    vibe,
-    personalNote,
-    settings.personalContext,
-    writingStyle,
-    timeContext.bucket
-  );
+  const intimateSig = intimateOptions
+    ? `|intimate:${intimateOptions.boldness}:${intimateOptions.angle}:${intimateOptions.timing}:${intimateOptions.length}`
+    : '';
+  const cacheKey =
+    buildCacheKey(
+      modelChoice,
+      mode,
+      vibe,
+      personalNote,
+      settings.personalContext,
+      writingStyle,
+      timeContext.bucket
+    ) + intimateSig;
 
   if (!forceRegenerate) {
     const cached = getCachedGeneration(cacheKey);
@@ -217,13 +229,9 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
   }
 
   const systemInstruction = buildSystemInstruction(writingStyle, settings.personalContext);
-  const userPrompt = buildUserPrompt(
-    mode,
-    vibe,
-    personalNote,
-    recentHistory,
-    timeContext.label
-  );
+  const userPrompt = intimateOptions
+    ? buildIntimateUserPrompt(intimateOptions, personalNote, recentHistory, timeContext.label)
+    : buildUserPrompt(mode, vibe, personalNote, recentHistory, timeContext.label);
 
   let sawQuotaLimit = false;
   let lastError = '';

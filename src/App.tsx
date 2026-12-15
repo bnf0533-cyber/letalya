@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookHeart, Clock, Feather, Heart, Settings } from 'lucide-react';
+import { BookHeart, Clock, Feather, Flame, Heart, Settings } from 'lucide-react';
 import { ComposeView } from './components/ComposeView';
 import { HistoryView } from './components/HistoryView';
+import { IntimateView, type IntimateDraftState } from './components/IntimateView';
 import { LinesBankView } from './components/LinesBankView';
 import { SettingsModal } from './components/SettingsModal';
 import {
@@ -30,13 +31,14 @@ import {
 import { buildWhatsAppUrl } from './services/whatsapp';
 import type {
   DraftState,
+  IntimateOptions,
   MessageMode,
   SentMessage,
   UserSettings,
   VibeType,
 } from './types';
 
-type ActiveTab = 'compose' | 'lines' | 'history';
+type ActiveTab = 'compose' | 'intimate' | 'lines' | 'history';
 
 function isToday(ts: number): boolean {
   const now = new Date();
@@ -72,6 +74,19 @@ export function App() {
   const [likedExamples, setLikedExamples] = useState<string[]>(() => loadLikedExamples());
   const [recentNotes, setRecentNotes] = useState<string[]>(() => loadRecentNotes());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
+  const [intimateDraft, setIntimateDraft] = useState<IntimateDraftState>({
+    options: {
+      boldness: 2,
+      angle: 'buildup',
+      timing: 'tonight',
+      length: 'teaser',
+    },
+    personalNote: '',
+    text: '',
+    source: 'fallback',
+    fallbackReason: null,
+  });
+  const [intimateNeedsGen, setIntimateNeedsGen] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatingStatus, setGeneratingStatus] = useState<string | null>(null);
   const [activeModelLabel, setActiveModelLabel] = useState<string | null>(null);
@@ -328,6 +343,150 @@ export function App() {
     }
   };
 
+  const runIntimateGeneration = useCallback(
+    async (overrideOptions?: IntimateOptions) => {
+      const requestId = ++generationIdRef.current;
+      const targetOptions = overrideOptions ?? intimateDraft.options;
+      const targetNote = intimateDraft.personalNote;
+      const targetMode: MessageMode = targetOptions.length === 'full' ? 'letter' : 'pulse';
+      const initialLabel = getExpectedNextModelLabel(settings);
+
+      if (targetNote.trim()) {
+        setRecentNotes(addRecentNote(targetNote));
+      }
+
+      setIsGenerating(true);
+      setActiveModelLabel(initialLabel);
+      setGeneratingStatus(`כותב הזמנה עם ${initialLabel}...`);
+
+      const result = await generateLoveMessage({
+        mode: targetMode,
+        vibe: 'intimate',
+        personalNote: targetNote,
+        settings,
+        recentHistory: history,
+        forceRegenerate: true,
+        excludeText: intimateDraft.text,
+        intimateOptions: targetOptions,
+        onProgress: (statusText, modelLabel) => {
+          if (requestId !== generationIdRef.current) return;
+          setGeneratingStatus(statusText);
+          if (modelLabel) setActiveModelLabel(modelLabel);
+        },
+      });
+
+      if (requestId !== generationIdRef.current) return;
+
+      setIntimateDraft((prev) => ({
+        ...prev,
+        options: targetOptions,
+        text: result.text,
+        source: result.source,
+        modelUsed: result.modelUsed,
+        fallbackReason: result.fallbackReason,
+        errorDetail: result.errorDetail,
+      }));
+      setIntimateNeedsGen(false);
+      setIsGenerating(false);
+      setGeneratingStatus(null);
+      setActiveModelLabel(null);
+
+      if (result.source === 'ai' && !result.fromCache && result.text.trim()) {
+        const genEntry: SentMessage = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          text: result.text.trim(),
+          mode: targetMode,
+          vibe: 'intimate',
+          timestamp: Date.now(),
+          source: 'ai',
+          status: 'generated',
+          modelUsed: result.modelUsed,
+          personalNote: targetNote.trim() || undefined,
+        };
+        setHistory(addSentMessage(genEntry));
+      }
+
+      if (result.fallbackReason === 'quota') {
+        showToast('מכסת AI זמנית מלאה • נטענה הצעה מהמאגר המקומי');
+      } else if (result.fallbackReason === 'offline') {
+        showToast('אין חיבור לרשת • נטענה הצעה מהמאגר המקומי');
+      } else if (result.errorDetail) {
+        showToast(result.errorDetail);
+      }
+    },
+    [intimateDraft, settings, history, showToast]
+  );
+
+  const handleSendIntimateWhatsApp = () => {
+    const cleanText = intimateDraft.text.trim();
+    if (!cleanText) return;
+
+    const entry: SentMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text: cleanText,
+      mode: intimateDraft.options.length === 'full' ? 'letter' : 'pulse',
+      vibe: 'intimate',
+      timestamp: Date.now(),
+      source: intimateDraft.source,
+      status: 'sent',
+      modelUsed: intimateDraft.modelUsed,
+      personalNote: intimateDraft.personalNote.trim() || undefined,
+    };
+
+    setHistory(markOrAddSentMessage(entry));
+
+    if (intimateDraft.personalNote.trim()) {
+      setRecentNotes(addRecentNote(intimateDraft.personalNote));
+      setIntimateDraft((prev) => ({ ...prev, personalNote: '' }));
+    }
+
+    const url = buildWhatsAppUrl(settings.talyaPhone, cleanText);
+    showToast(
+      settings.talyaPhone
+        ? 'נשמר בהיסטוריה • פותח את וואטסאפ של טליה'
+        : 'נשמר בהיסטוריה • פותח את וואטסאפ לבחירת צ׳אט'
+    );
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = url;
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleSendIntimateTeaser = (teaserText: string) => {
+    const cleanText = teaserText.trim();
+    if (!cleanText) return;
+
+    const entry: SentMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text: cleanText,
+      mode: 'pulse',
+      vibe: 'intimate',
+      timestamp: Date.now(),
+      source: 'fallback',
+      status: 'sent',
+      personalNote: 'הערב שלנו • טיזר מוכן',
+    };
+
+    setHistory(markOrAddSentMessage(entry));
+
+    const url = buildWhatsAppUrl(settings.talyaPhone, cleanText);
+    showToast(
+      settings.talyaPhone
+        ? 'סומן כנשלח • פותח את וואטסאפ של טליה'
+        : 'סומן כנשלח • פותח את וואטסאפ לבחירת צ׳אט'
+    );
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = url;
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const handleSaveSettings = (nextSettings: UserSettings) => {
     const apiChanged =
       nextSettings.geminiApiKey !== settings.geminiApiKey ||
@@ -488,6 +647,60 @@ export function App() {
             }}
             onOpenSettings={() => setIsSettingsOpen(true)}
           />
+        ) : activeTab === 'intimate' ? (
+          <IntimateView
+            draft={intimateDraft}
+            history={history}
+            recentNotes={recentNotes}
+            needsGeneration={intimateNeedsGen}
+            isGenerating={isGenerating}
+            expectedModelLabel={getExpectedNextModelLabel(settings)}
+            generatingStatus={generatingStatus}
+            activeModelLabel={activeModelLabel}
+            hasApiKey={Boolean(
+              settings.geminiApiKey.trim() ||
+                (settings.openRouterApiKey ?? '').trim() ||
+                (settings.groqApiKey ?? '').trim()
+            )}
+            copied={copied}
+            isLiked={likedExamples.includes(intimateDraft.text.trim())}
+            onOptionsChange={(nextOpts) => {
+              setIntimateDraft((prev) => ({ ...prev, options: nextOpts }));
+              setIntimateNeedsGen(true);
+            }}
+            onPersonalNoteChange={(nextNote) => {
+              setIntimateDraft((prev) => ({ ...prev, personalNote: nextNote }));
+              setIntimateNeedsGen(true);
+            }}
+            onDeleteRecentNote={(note) => {
+              setRecentNotes(deleteRecentNote(note));
+              showToast('המצב הוסר מההיסטוריה');
+            }}
+            onTextChange={(nextText) => {
+              setIntimateDraft((prev) => ({
+                ...prev,
+                text: nextText,
+                source: 'edited',
+                fallbackReason: null,
+                errorDetail: undefined,
+              }));
+              setIntimateNeedsGen(false);
+            }}
+            onGenerate={(overrideOpts) => void runIntimateGeneration(overrideOpts)}
+            onSendWhatsApp={handleSendIntimateWhatsApp}
+            onSendQuickTeaser={handleSendIntimateTeaser}
+            onCopy={() => void handleCopyText(intimateDraft.text)}
+            onToggleLike={() => {
+              const { list, liked } = toggleLikedExample(intimateDraft.text);
+              setLikedExamples(list);
+              showToast(
+                liked
+                  ? 'נשמר כדוגמה ⭐ ה-AI ילמד מהסגנון הזה!'
+                  : 'הוסר מרשימת הדוגמאות ללמידה'
+              );
+            }}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+          />
         ) : activeTab === 'lines' ? (
           <LinesBankView
             history={history}
@@ -517,11 +730,11 @@ export function App() {
         </div>
       )}
 
-      {/* Floating Glass Island Dock (iOS Modern Style) */}
-      <div className="safe-bottom-float fixed left-4 right-4 z-30 pointer-events-none">
+      {/* Floating Glass Island Dock (iOS Modern Style — 4 Tabs) */}
+      <div className="safe-bottom-float fixed left-3 right-3 z-30 pointer-events-none">
         <nav
           aria-label="ניווט ראשי"
-          className="floating-dock pointer-events-auto max-w-[390px] mx-auto rounded-full p-1.5 grid grid-cols-3 gap-1"
+          className="floating-dock pointer-events-auto max-w-[420px] mx-auto rounded-full p-1.5 grid grid-cols-4 gap-1"
         >
           <button
             id="nav-compose-btn"
@@ -530,14 +743,31 @@ export function App() {
               setActiveTab('compose');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
+            className={`flex items-center justify-center gap-1 py-2.5 rounded-full text-[11px] font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'compose'
                 ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
                 : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <Feather className="w-4 h-4" />
+            <Feather className="w-3.5 h-3.5 shrink-0" />
             <span>כתיבה</span>
+          </button>
+
+          <button
+            id="nav-intimate-btn"
+            type="button"
+            onClick={() => {
+              setActiveTab('intimate');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`flex items-center justify-center gap-1 py-2.5 rounded-full text-[11px] font-semibold transition-all duration-200 active:scale-95 ${
+              activeTab === 'intimate'
+                ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(199,71,93,0.9)]'
+                : 'text-[#E7A5AE]/85 hover:text-[#FFF8F2]'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 shrink-0" />
+            <span>הערב</span>
           </button>
 
           <button
@@ -547,13 +777,13 @@ export function App() {
               setActiveTab('lines');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
+            className={`flex items-center justify-center gap-1 py-2.5 rounded-full text-[11px] font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'lines'
                 ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
                 : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <BookHeart className="w-4 h-4" />
+            <BookHeart className="w-3.5 h-3.5 shrink-0" />
             <span>משפטים</span>
           </button>
 
@@ -564,17 +794,17 @@ export function App() {
               setActiveTab('history');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`relative flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95 ${
+            className={`relative flex items-center justify-center gap-1 py-2.5 rounded-full text-[11px] font-semibold transition-all duration-200 active:scale-95 ${
               activeTab === 'history'
                 ? 'wine-gradient text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
                 : 'text-[#9A8F88] hover:text-[#F7F1EB]'
             }`}
           >
-            <Clock className="w-4 h-4" />
+            <Clock className="w-3.5 h-3.5 shrink-0" />
             <span>היסטוריה</span>
             {todayCount > 0 && (
               <span
-                className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                className={`min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
                   activeTab === 'history'
                     ? 'bg-white/25 text-white'
                     : 'bg-[#8E1F37] text-[#FFF8F2]'
