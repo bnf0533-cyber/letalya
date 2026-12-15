@@ -88,7 +88,7 @@ export function App() {
       boldness: 2,
       angle: 'buildup',
       timing: 'tonight',
-      length: 'teaser',
+      length: 'full',
     },
     personalNote: '',
     text: '',

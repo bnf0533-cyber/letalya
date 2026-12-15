@@ -454,8 +454,8 @@ export const IntimateView: React.FC<IntimateViewProps> = ({
         <div className="grid grid-cols-2 gap-2 pt-0.5">
           {(
             [
-              { id: 'teaser', label: '⚡ טיזר קצר וחד', sub: '1–2 משפטים' },
-              { id: 'full', label: '💌 הזמנה מלאה', sub: '3–5 משפטים' },
+              { id: 'full', label: '💌 הזמנה מלאה', sub: '85–135 מילים • עשיר ומפתה' },
+              { id: 'teaser', label: '⚡ טיזר קצר וחד', sub: '2–3 משפטים' },
             ] as Array<{ id: IntimateLength; label: string; sub: string }>
           ).map((len) => {
             const active = options.length === len.id;
