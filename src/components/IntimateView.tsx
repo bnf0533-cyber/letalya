@@ -24,9 +24,11 @@ import {
   type IntimateLength,
   type IntimateOptions,
   type IntimateTiming,
+  type LocationStatus,
   type MessageSource,
   type SentMessage,
 } from '../types';
+import { LocationSelector } from './LocationSelector';
 
 export interface IntimateDraftState {
   options: IntimateOptions;
@@ -40,6 +42,8 @@ export interface IntimateDraftState {
 
 interface IntimateViewProps {
   draft: IntimateDraftState;
+  location: LocationStatus;
+  smartLocation: LocationStatus;
   history: SentMessage[];
   recentNotes: string[];
   needsGeneration: boolean;
@@ -51,6 +55,7 @@ interface IntimateViewProps {
   copied: boolean;
   isLiked: boolean;
   onOptionsChange: (next: IntimateOptions) => void;
+  onLocationChange: (location: LocationStatus) => void;
   onPersonalNoteChange: (note: string) => void;
   onDeleteRecentNote: (note: string) => void;
   onTextChange: (text: string) => void;
@@ -190,6 +195,8 @@ function normalizeText(str: string): string {
 
 export const IntimateView: React.FC<IntimateViewProps> = ({
   draft,
+  location,
+  smartLocation,
   history,
   recentNotes,
   needsGeneration,
@@ -201,6 +208,7 @@ export const IntimateView: React.FC<IntimateViewProps> = ({
   copied,
   isLiked,
   onOptionsChange,
+  onLocationChange,
   onPersonalNoteChange,
   onDeleteRecentNote,
   onTextChange,
@@ -404,6 +412,13 @@ export const IntimateView: React.FC<IntimateViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Smart Current Location Strip */}
+      <LocationSelector
+        location={location}
+        smartSuggested={smartLocation}
+        onChange={onLocationChange}
+      />
 
       {/* 3. Prompt / Situation Box + Recent Notes + Quick Chips */}
       <section aria-label="תיאור המצב להזמנה" className="glass-card rounded-2xl p-3.5 flex flex-col gap-2.5">

@@ -6,6 +6,7 @@ import type {
   IntimateBoldness,
   IntimateOptions,
   IntimateTiming,
+  LocationStatus,
   MessageMode,
   SentMessage,
   VibeType,
@@ -185,12 +186,20 @@ export function buildSystemInstruction(writingStyle: string, personalContext: st
   return rules.join('\n');
 }
 
+const LOCATION_PROMPT_MAP: Record<Exclude<LocationStatus, 'none'>, string> = {
+  'to-base': 'הבעל כרגע בדרך לבסיס (בוקר, בדרך ליום שלו וחושב עליה).',
+  'at-base': 'הבעל כרגע נמצא בבסיס (באמצע היום, שולח לה הודעה משם).',
+  'leaving-base': 'הבעל עוד מעט יוצא מהבסיס לכיוון הבית (סוף יום, כבר מחכה לראות אותה).',
+  'heading-home': 'הבעל כרגע בדרך הביתה מהבסיס אליה (עוד מעט נכנס הביתה).',
+};
+
 export function buildUserPrompt(
   mode: MessageMode,
   vibe: VibeType,
   personalNote: string,
   recentHistory: SentMessage[],
-  timeLabel: string
+  timeLabel: string,
+  location?: LocationStatus
 ): string {
   const lengthRule =
     mode === 'letter'
@@ -202,6 +211,10 @@ export function buildUserPrompt(
     `סוג ההודעה והאורך: ${lengthRule}`,
     `אווירה: ${VIBE_PROMPT_MAP[vibe]}.`,
   ];
+
+  if (location && location !== 'none') {
+    parts.push(`מיקום הבעל עכשיו (שלב בטבעיות ובעדינות): ${LOCATION_PROMPT_MAP[location]}`);
+  }
 
   const examples = vibe === 'custom' ? [] : pickFewShotExamples(mode, vibe);
   if (examples.length > 0) {
@@ -259,7 +272,8 @@ export function buildIntimateUserPrompt(
   options: IntimateOptions,
   personalNote: string,
   recentHistory: SentMessage[],
-  timeLabel: string
+  timeLabel: string,
+  location?: LocationStatus
 ): string {
   const lengthRule =
     options.length === 'teaser'
@@ -275,6 +289,10 @@ export function buildIntimateUserPrompt(
     INTIMATE_BOLDNESS_MAP[options.boldness],
     `זווית וסגנון ההזמנה: ${INTIMATE_ANGLE_MAP[options.angle]}`,
   ];
+
+  if (location && location !== 'none') {
+    parts.push(`מיקום הבעל עכשיו (שלב בטבעיות ובעדינות): ${LOCATION_PROMPT_MAP[location]}`);
+  }
 
   if (personalNote.trim()) {
     parts.push(

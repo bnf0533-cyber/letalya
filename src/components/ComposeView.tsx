@@ -18,14 +18,18 @@ import {
   MODE_LABELS,
   VIBE_OPTIONS,
   type FallbackReason,
+  type LocationStatus,
   type MessageMode,
   type MessageSource,
   type VibeType,
 } from '../types';
+import { LocationSelector } from './LocationSelector';
 
 interface ComposeViewProps {
   mode: MessageMode;
   vibe: VibeType;
+  location: LocationStatus;
+  smartLocation: LocationStatus;
   personalNote: string;
   recentNotes: string[];
   text: string;
@@ -43,6 +47,7 @@ interface ComposeViewProps {
   isLiked: boolean;
   onModeChange: (mode: MessageMode) => void;
   onVibeChange: (vibe: VibeType) => void;
+  onLocationChange: (location: LocationStatus) => void;
   onPersonalNoteChange: (note: string) => void;
   onDeleteRecentNote: (note: string) => void;
   onTextChange: (text: string) => void;
@@ -161,6 +166,8 @@ function getSourceBadge(
 export const ComposeView: React.FC<ComposeViewProps> = ({
   mode,
   vibe,
+  location,
+  smartLocation,
   personalNote,
   recentNotes,
   text,
@@ -178,6 +185,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   isLiked,
   onModeChange,
   onVibeChange,
+  onLocationChange,
   onPersonalNoteChange,
   onDeleteRecentNote,
   onTextChange,
@@ -290,6 +298,13 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Smart Current Location Strip */}
+      <LocationSelector
+        location={location}
+        smartSuggested={smartLocation}
+        onChange={onLocationChange}
+      />
 
       {/* Personal Situation / Context Card */}
       <section

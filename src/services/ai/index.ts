@@ -5,6 +5,7 @@ import {
   type FallbackReason,
   type GeminiModelChoice,
   type IntimateOptions,
+  type LocationStatus,
   type MessageMode,
   type MessageSource,
   type SentMessage,
@@ -57,6 +58,7 @@ export interface GenerateOptions {
   mode: MessageMode;
   vibe: VibeType;
   personalNote: string;
+  location?: LocationStatus;
   settings: UserSettings;
   recentHistory: SentMessage[];
   forceRegenerate?: boolean;
@@ -88,12 +90,14 @@ function buildCacheKey(
   note: string,
   context: string,
   writingStyle: string,
-  timeBucket: string
+  timeBucket: string,
+  location: LocationStatus = 'none'
 ): string {
   return [
     model,
     mode,
     vibe,
+    location,
     timeBucket,
     note.trim().toLowerCase(),
     context.trim().slice(0, 60).toLowerCase(),
@@ -122,7 +126,8 @@ export function lookupCachedMessage(
   mode: MessageMode,
   vibe: VibeType,
   personalNote: string,
-  settings: UserSettings
+  settings: UserSettings,
+  location: LocationStatus = 'none'
 ): { text: string; modelUsed?: string } | null {
   const timeContext = getIsraelTimeContext();
   const key = buildCacheKey(
@@ -132,7 +137,8 @@ export function lookupCachedMessage(
     personalNote,
     settings.personalContext,
     settings.writingStyle ?? '',
-    timeContext.bucket
+    timeContext.bucket,
+    location
   );
   return getCachedGeneration(key);
 }
@@ -169,6 +175,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     mode,
     vibe,
     personalNote,
+    location = 'none',
     settings,
     recentHistory,
     forceRegenerate = false,
@@ -212,7 +219,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
       personalNote,
       settings.personalContext,
       writingStyle,
-      timeContext.bucket
+      timeContext.bucket,
+      location
     ) + intimateSig;
 
   if (!forceRegenerate) {
@@ -230,8 +238,8 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
   const systemInstruction = buildSystemInstruction(writingStyle, settings.personalContext);
   const userPrompt = intimateOptions
-    ? buildIntimateUserPrompt(intimateOptions, personalNote, recentHistory, timeContext.label)
-    : buildUserPrompt(mode, vibe, personalNote, recentHistory, timeContext.label);
+    ? buildIntimateUserPrompt(intimateOptions, personalNote, recentHistory, timeContext.label, location)
+    : buildUserPrompt(mode, vibe, personalNote, recentHistory, timeContext.label, location);
 
   let sawQuotaLimit = false;
   let lastError = '';

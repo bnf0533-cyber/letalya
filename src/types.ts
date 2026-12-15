@@ -43,6 +43,63 @@ export type IntimateTiming =
 
 export type IntimateLength = 'teaser' | 'full';
 
+export type LocationStatus =
+  | 'none'
+  | 'to-base'
+  | 'at-base'
+  | 'leaving-base'
+  | 'heading-home';
+
+export interface LocationOption {
+  id: Exclude<LocationStatus, 'none'>;
+  label: string;
+  emoji: string;
+  hoursHint: string;
+}
+
+export const LOCATION_OPTIONS: LocationOption[] = [
+  { id: 'to-base', label: 'בדרך לבסיס', emoji: '🚗', hoursHint: '07:30–09:30' },
+  { id: 'at-base', label: 'בבסיס', emoji: '📍', hoursHint: '09:30–17:30' },
+  { id: 'leaving-base', label: 'עוד מעט יוצא מהבסיס', emoji: '⏳', hoursHint: '17:30–18:30' },
+  { id: 'heading-home', label: 'בדרך הביתה', emoji: '🏠', hoursHint: '18:30–19:45' },
+];
+
+/**
+ * Smart default location based on Israel time (Sun–Thu, base hours 09:30–18:30).
+ * Returns 'none' outside base/commute hours or on Fri/Shabbat.
+ */
+export function getSmartDefaultLocation(now = new Date()): LocationStatus {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jerusalem',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+    hour12: false,
+  }).formatToParts(now);
+
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+
+  // Never auto-select base location on Friday or Shabbat
+  if (weekday === 'Fri' || weekday === 'Sat') return 'none';
+
+  const totalMinutes = hour * 60 + minute;
+  if (totalMinutes >= 7 * 60 + 30 && totalMinutes < 9 * 60 + 30) {
+    return 'to-base';
+  }
+  if (totalMinutes >= 9 * 60 + 30 && totalMinutes < 17 * 60 + 30) {
+    return 'at-base';
+  }
+  if (totalMinutes >= 17 * 60 + 30 && totalMinutes < 18 * 60 + 30) {
+    return 'leaving-base';
+  }
+  if (totalMinutes >= 18 * 60 + 30 && totalMinutes <= 19 * 60 + 45) {
+    return 'heading-home';
+  }
+  return 'none';
+}
+
 export interface IntimateOptions {
   boldness: IntimateBoldness;
   angle: IntimateAngle;

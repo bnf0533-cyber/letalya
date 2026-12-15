@@ -29,13 +29,15 @@ import {
   toggleLikedExample,
 } from './services/storage';
 import { buildWhatsAppUrl } from './services/whatsapp';
-import type {
-  DraftState,
-  IntimateOptions,
-  MessageMode,
-  SentMessage,
-  UserSettings,
-  VibeType,
+import {
+  getSmartDefaultLocation,
+  type DraftState,
+  type IntimateOptions,
+  type LocationStatus,
+  type MessageMode,
+  type SentMessage,
+  type UserSettings,
+  type VibeType,
 } from './types';
 
 type ActiveTab = 'compose' | 'intimate' | 'lines' | 'history';
@@ -73,6 +75,12 @@ export function App() {
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
   const [likedExamples, setLikedExamples] = useState<string[]>(() => loadLikedExamples());
   const [recentNotes, setRecentNotes] = useState<string[]>(() => loadRecentNotes());
+  const [smartLocation, setSmartLocation] = useState<LocationStatus>(() =>
+    getSmartDefaultLocation()
+  );
+  const [location, setLocation] = useState<LocationStatus>(() =>
+    getSmartDefaultLocation()
+  );
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [intimateDraft, setIntimateDraft] = useState<IntimateDraftState>({
     options: {
@@ -97,6 +105,29 @@ export function App() {
 
   const toastTimerRef = useRef<number | null>(null);
   const generationIdRef = useRef(0);
+  const locationManuallySetRef = useRef(false);
+
+  // Keep smart location synced with Israel time (09:30–18:30 base schedule)
+  useEffect(() => {
+    const syncSmartLocation = () => {
+      const nextSmart = getSmartDefaultLocation();
+      setSmartLocation(nextSmart);
+      if (!locationManuallySetRef.current) {
+        setLocation(nextSmart);
+      }
+    };
+    const interval = window.setInterval(syncSmartLocation, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncSmartLocation();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -136,6 +167,7 @@ export function App() {
         mode: targetMode,
         vibe: targetVibe,
         personalNote: targetNote,
+        location,
         settings: effectiveSettings,
         recentHistory: history,
         forceRegenerate,
@@ -190,15 +222,16 @@ export function App() {
         showToast(result.errorDetail);
       }
     },
-    [settings, history, showToast]
+    [location, settings, history, showToast]
   );
 
   const applySelectionWithoutApiCall = (
     nextMode: MessageMode,
     nextVibe: VibeType,
-    nextNote: string
+    nextNote: string,
+    nextLocation: LocationStatus = location
   ) => {
-    const cached = lookupCachedMessage(nextMode, nextVibe, nextNote, settings);
+    const cached = lookupCachedMessage(nextMode, nextVibe, nextNote, settings, nextLocation);
     if (cached) {
       setDraft((prev) => ({
         ...prev,
@@ -223,6 +256,13 @@ export function App() {
       }));
       setNeedsGeneration(true);
     }
+  };
+
+  const handleLocationChange = (nextLocation: LocationStatus) => {
+    locationManuallySetRef.current = nextLocation !== smartLocation;
+    setLocation(nextLocation);
+    applySelectionWithoutApiCall(draft.mode, draft.vibe, draft.personalNote, nextLocation);
+    setIntimateNeedsGen(true);
   };
 
   const handleModeChange = (nextMode: MessageMode) => {
@@ -363,6 +403,7 @@ export function App() {
         mode: targetMode,
         vibe: 'intimate',
         personalNote: targetNote,
+        location,
         settings,
         recentHistory: history,
         forceRegenerate: true,
@@ -414,7 +455,7 @@ export function App() {
         showToast(result.errorDetail);
       }
     },
-    [intimateDraft, settings, history, showToast]
+    [intimateDraft, location, settings, history, showToast]
   );
 
   const handleSendIntimateWhatsApp = () => {
@@ -606,6 +647,8 @@ export function App() {
           <ComposeView
             mode={draft.mode}
             vibe={draft.vibe}
+            location={location}
+            smartLocation={smartLocation}
             personalNote={draft.personalNote}
             recentNotes={recentNotes}
             text={draft.text}
@@ -627,6 +670,7 @@ export function App() {
             isLiked={likedExamples.includes(draft.text.trim())}
             onModeChange={handleModeChange}
             onVibeChange={handleVibeChange}
+            onLocationChange={handleLocationChange}
             onPersonalNoteChange={handlePersonalNoteChange}
             onDeleteRecentNote={(note) => {
               setRecentNotes(deleteRecentNote(note));
@@ -650,6 +694,8 @@ export function App() {
         ) : activeTab === 'intimate' ? (
           <IntimateView
             draft={intimateDraft}
+            location={location}
+            smartLocation={smartLocation}
             history={history}
             recentNotes={recentNotes}
             needsGeneration={intimateNeedsGen}
@@ -668,6 +714,7 @@ export function App() {
               setIntimateDraft((prev) => ({ ...prev, options: nextOpts }));
               setIntimateNeedsGen(true);
             }}
+            onLocationChange={handleLocationChange}
             onPersonalNoteChange={(nextNote) => {
               setIntimateDraft((prev) => ({ ...prev, personalNote: nextNote }));
               setIntimateNeedsGen(true);
