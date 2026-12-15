@@ -1,9 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   Edit3,
   Heart,
+  History,
+  MessageSquareText,
   RefreshCw,
   Sparkles,
   Star,
@@ -24,6 +27,7 @@ interface ComposeViewProps {
   mode: MessageMode;
   vibe: VibeType;
   personalNote: string;
+  recentNotes: string[];
   text: string;
   source: MessageSource;
   modelUsed?: string;
@@ -40,6 +44,7 @@ interface ComposeViewProps {
   onModeChange: (mode: MessageMode) => void;
   onVibeChange: (vibe: VibeType) => void;
   onPersonalNoteChange: (note: string) => void;
+  onDeleteRecentNote: (note: string) => void;
   onTextChange: (text: string) => void;
   onGenerate: (forceRegenerate?: boolean) => void;
   onSendWhatsApp: () => void;
@@ -91,6 +96,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   mode,
   vibe,
   personalNote,
+  recentNotes,
   text,
   source,
   modelUsed,
@@ -107,6 +113,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   onModeChange,
   onVibeChange,
   onPersonalNoteChange,
+  onDeleteRecentNote,
   onTextChange,
   onGenerate,
   onSendWhatsApp,
@@ -115,8 +122,10 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   onOpenSettings,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [showNoteHistory, setShowNoteHistory] = useState(false);
 
-  // Auto-resize inline editor cleanly
+  // Auto-resize inline message editor cleanly
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -124,6 +133,16 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
     const minHeight = mode === 'letter' ? 210 : 96;
     el.style.height = `${Math.max(el.scrollHeight, minHeight)}px`;
   }, [text, mode]);
+
+  // Auto-resize personal situation/note editor cleanly
+  useEffect(() => {
+    const el = noteTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const minHeight = vibe === 'custom' ? 104 : 76;
+    const maxHeight = 220;
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, minHeight), maxHeight)}px`;
+  }, [personalNote, vibe]);
 
   const words = countWords(text);
   const badge = getSourceBadge(source, fallbackReason, modelUsed);
@@ -206,41 +225,124 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
         </div>
       </section>
 
-      {/* Optional Personal Note Input */}
-      <section aria-label="הקשר אישי להיום" className="flex flex-col gap-2">
+      {/* Personal Situation / Context Card */}
+      <section
+        aria-label="הקשר אישי להיום"
+        className={`glass-card rounded-2xl p-3.5 flex flex-col gap-2.5 transition-colors ${
+          vibe === 'custom' ? 'border-[#E2B48C]/40' : ''
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="personal-note-input"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E8C9A0]"
+          >
+            <MessageSquareText className="w-3.5 h-3.5 text-[#E2B48C]" />
+            <span>
+              {vibe === 'custom' ? 'מה תרצה שאכתוב לה?' : 'תיאור המצב / הערה לשילוב'}
+            </span>
+          </label>
+
+          <div className="flex items-center gap-1.5">
+            {recentNotes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowNoteHistory((prev) => !prev)}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 border ${
+                  showNoteHistory
+                    ? 'bg-[#8E2336]/75 border-[#E2B48C]/40 text-[#FFF8F2]'
+                    : 'bg-white/[0.04] border-white/[0.08] text-[#C1B5AE] hover:text-[#F5EFEA]'
+                }`}
+              >
+                <History className="w-3 h-3" />
+                <span>מצבים אחרונים ({recentNotes.length})</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform duration-200 ${
+                    showNoteHistory ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
+            {personalNote.trim() && (
+              <button
+                type="button"
+                aria-label="נקה הערה אישית"
+                onClick={() => onPersonalNoteChange('')}
+                className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-[11px] text-[#9A8F88] hover:text-[#F5EFEA] hover:bg-white/[0.06] transition-colors"
+              >
+                <X className="w-3 h-3" />
+                <span>נקה</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="relative">
-          <input
+          <textarea
             id="personal-note-input"
-            type="text"
+            ref={noteTextareaRef}
             value={personalNote}
             onChange={(e) => onPersonalNoteChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                onGenerate(true);
-              }
-            }}
             placeholder={
               vibe === 'custom'
-                ? 'כתוב כאן מה תרצה שה-AI ינסח לה (למשל: "תגיד לה שהערב אני מפנק אותה")'
-                : 'הערה אישית לשילוב (אופציונלי, למשל: "היה לה יום עמוס")'
+                ? 'תאר בחופשיות מה קרה או מה אתה רוצה להגיד לה — ה-AI ינסח את זה בשבילך בטבעיות...'
+                : 'תאר מה קורה היום, מה עבר עליה, או משהו אישי שתרצה לשלב בהודעה (אופציונלי)...'
             }
-            maxLength={220}
-            className={`w-full rounded-xl bg-[#151821]/85 border px-3.5 py-2.5 pl-9 text-sm text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/60 transition-colors ${
-              vibe === 'custom' ? 'border-[#E2B48C]/45' : 'border-white/[0.08]'
+            maxLength={1000}
+            rows={vibe === 'custom' ? 3 : 2}
+            className={`w-full resize-none overflow-y-auto rounded-xl bg-[#110D14]/75 border px-3.5 py-2.5 text-[15px] leading-relaxed text-[#F5EFEA] placeholder:text-[#7F7670] focus:outline-none focus:border-[#C7475D]/65 transition-colors ${
+              vibe === 'custom' ? 'border-[#E2B48C]/35' : 'border-white/[0.08]'
             }`}
           />
-          {personalNote && (
-            <button
-              type="button"
-              aria-label="נקה הערה אישית"
-              onClick={() => onPersonalNoteChange('')}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7F7670] hover:text-[#F5EFEA] transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          {personalNote.length > 0 && (
+            <div className="flex justify-end px-1 pt-0.5 text-[10px] text-[#7F7670] tabular-nums">
+              {personalNote.length} / 1000
+            </div>
           )}
         </div>
+
+        {/* Collapsible Recent Situations History */}
+        {showNoteHistory && recentNotes.length > 0 && (
+          <div className="rounded-xl bg-[#110D14]/85 border border-[#E2B48C]/15 p-2 flex flex-col gap-1.5 max-h-52 overflow-y-auto">
+            <div className="px-1.5 pt-0.5 text-[11px] font-medium text-[#9A8F88]">
+              לחץ על מצב כדי לטעון אותו לתיבה:
+            </div>
+            {recentNotes.map((savedNote) => {
+              const isSelected = personalNote.trim() === savedNote.trim();
+              return (
+                <div
+                  key={savedNote}
+                  className={`flex items-start gap-1.5 rounded-lg border transition-colors ${
+                    isSelected
+                      ? 'bg-[#8E2336]/30 border-[#C7475D]/50'
+                      : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPersonalNoteChange(savedNote);
+                      setShowNoteHistory(false);
+                    }}
+                    className="flex-1 text-right px-2.5 py-2 text-xs leading-relaxed text-[#F5EFEA]/90 line-clamp-2"
+                  >
+                    {savedNote}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="מחק מצב מההיסטוריה"
+                    onClick={() => onDeleteRecentNote(savedNote)}
+                    className="shrink-0 p-2 text-[#7F7670] hover:text-rose-400 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Quick Starter Chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {QUICK_NOTES.map((chip) => (
             <button

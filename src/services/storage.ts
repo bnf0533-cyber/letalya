@@ -7,6 +7,7 @@ const KEYS = {
   CACHE: 'letalya_gen_cache_v1',
   DETECTED_MODEL: 'letalya_detected_model_v1',
   LIKED_EXAMPLES: 'letalya_liked_examples_v1',
+  RECENT_NOTES: 'letalya_recent_notes_v1',
 } as const;
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -210,4 +211,52 @@ export function toggleLikedExample(text: string): { list: string[]; liked: boole
   localStorage.setItem(KEYS.LIKED_EXAMPLES, JSON.stringify(next));
   return { list: next, liked: !exists };
 }
+
+export function loadRecentNotes(): string[] {
+  try {
+    const raw = localStorage.getItem(KEYS.RECENT_NOTES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+      }
+    }
+  } catch {
+    // fall through to backfill
+  }
+
+  // One-time backfill from existing AI/edited message history so past situations appear immediately
+  const seen = new Set<string>();
+  const backfilled: string[] = [];
+  for (const item of loadHistory()) {
+    if (item.source === 'fallback') continue;
+    const note = item.personalNote?.trim();
+    if (!note || seen.has(note)) continue;
+    seen.add(note);
+    backfilled.push(note);
+    if (backfilled.length >= 25) break;
+  }
+
+  if (backfilled.length > 0) {
+    localStorage.setItem(KEYS.RECENT_NOTES, JSON.stringify(backfilled));
+  }
+  return backfilled;
+}
+
+export function addRecentNote(note: string): string[] {
+  const clean = note.trim();
+  const current = loadRecentNotes();
+  if (!clean) return current;
+  const next = [clean, ...current.filter((item) => item.trim() !== clean)].slice(0, 25);
+  localStorage.setItem(KEYS.RECENT_NOTES, JSON.stringify(next));
+  return next;
+}
+
+export function deleteRecentNote(note: string): string[] {
+  const clean = note.trim();
+  const next = loadRecentNotes().filter((item) => item.trim() !== clean);
+  localStorage.setItem(KEYS.RECENT_NOTES, JSON.stringify(next));
+  return next;
+}
+
 

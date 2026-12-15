@@ -11,13 +11,16 @@ import {
   pickFallbackMessage,
 } from './services/ai';
 import {
+  addRecentNote,
   addSentMessage,
   clearGenerationCache,
   clearHistory,
+  deleteRecentNote,
   deleteSentMessage,
   loadDraft,
   loadHistory,
   loadLikedExamples,
+  loadRecentNotes,
   loadSettings,
   markOrAddSentMessage,
   saveDraft,
@@ -67,6 +70,7 @@ export function App() {
   const [settings, setSettings] = useState<UserSettings>(() => loadSettings());
   const [history, setHistory] = useState<SentMessage[]>(() => loadHistory());
   const [likedExamples, setLikedExamples] = useState<string[]>(() => loadLikedExamples());
+  const [recentNotes, setRecentNotes] = useState<string[]>(() => loadRecentNotes());
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatingStatus, setGeneratingStatus] = useState<string | null>(null);
@@ -106,6 +110,9 @@ export function App() {
       const requestId = ++generationIdRef.current;
       const effectiveSettings = overrideSettings ?? settings;
       const initialLabel = getExpectedNextModelLabel(effectiveSettings);
+      if (targetNote.trim()) {
+        setRecentNotes(addRecentNote(targetNote));
+      }
       setIsGenerating(true);
       setActiveModelLabel(initialLabel);
       setGeneratingStatus(`כותב עם ${initialLabel}...`);
@@ -264,8 +271,9 @@ export function App() {
     const nextHistory = markOrAddSentMessage(entry);
     setHistory(nextHistory);
 
-    // Clear the one-time personal note so it doesn't leak into the next message
+    // Save and clear the one-time personal note so it doesn't leak into the next message
     if (draft.personalNote.trim()) {
+      setRecentNotes(addRecentNote(draft.personalNote));
       setDraft((prev) => ({
         ...prev,
         personalNote: '',
@@ -440,6 +448,7 @@ export function App() {
             mode={draft.mode}
             vibe={draft.vibe}
             personalNote={draft.personalNote}
+            recentNotes={recentNotes}
             text={draft.text}
             source={draft.source}
             modelUsed={draft.modelUsed}
@@ -460,6 +469,10 @@ export function App() {
             onModeChange={handleModeChange}
             onVibeChange={handleVibeChange}
             onPersonalNoteChange={handlePersonalNoteChange}
+            onDeleteRecentNote={(note) => {
+              setRecentNotes(deleteRecentNote(note));
+              showToast('המצב הוסר מההיסטוריה');
+            }}
             onTextChange={handleTextChange}
             onGenerate={handleRegenerate}
             onSendWhatsApp={handleSendWhatsApp}
