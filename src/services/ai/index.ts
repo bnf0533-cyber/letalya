@@ -209,7 +209,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
   const timeContext = getIsraelTimeContext();
   const intimateSig = intimateOptions
-    ? `|intimate:${intimateOptions.boldness}:${intimateOptions.angle}:${intimateOptions.timing}:${intimateOptions.length}`
+    ? `|intimate:${intimateOptions.pace}:${intimateOptions.boldness}:${intimateOptions.angle}:${intimateOptions.timing}:${intimateOptions.length}`
     : '';
   const cacheKey =
     buildCacheKey(

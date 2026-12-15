@@ -5,6 +5,7 @@ import type {
   IntimateAngle,
   IntimateBoldness,
   IntimateOptions,
+  IntimatePace,
   IntimateTiming,
   LocationStatus,
   MessageMode,
@@ -268,6 +269,15 @@ const INTIMATE_TIMING_MAP: Record<IntimateTiming, string> = {
   motzash: 'נשלח במוצאי שבת או אחרי שבוע עמוס, כפינוק משותף',
 };
 
+const INTIMATE_PACE_MAP: Record<IntimatePace, string> = {
+  quick:
+    'סגנון המפגש: קצר וקולע — הזמנה לרגע מהיר, סוחף, חם וממוקד בלי להאריך, כשיש תשוקה חזקה ומעט זמן.',
+  slow:
+    'סגנון המפגש: ארוך ומפנק עם משחק מקדים — הזמנה לערב איטי בלי למהר, עם המון קרבה, מגע, פינוק ובנייה הדרגתית.',
+  spontaneous:
+    'סגנון המפגש: רגע זריז וספונטני — הזמנה ישירה, בטוחה, חמה ומעריכה כשהבעל מרגיש צורך חזק וקרוב אליה ורוצה שהיא תזרום איתו לרגע קצר ואינטימי. תמיד באהבה, בכבוד ובהערכה כלפיה — לעולם לא בוטה או גס.',
+};
+
 export function buildIntimateUserPrompt(
   options: IntimateOptions,
   personalNote: string,
@@ -286,6 +296,7 @@ export function buildIntimateUserPrompt(
     `הזמן והיום עכשיו: ${timeLabel}.`,
     `תזמון מבוקש: ${INTIMATE_TIMING_MAP[options.timing]}.`,
     `אורך מבוקש: ${lengthRule}`,
+    INTIMATE_PACE_MAP[options.pace],
     INTIMATE_BOLDNESS_MAP[options.boldness],
     `זווית וסגנון ההזמנה: ${INTIMATE_ANGLE_MAP[options.angle]}`,
   ];

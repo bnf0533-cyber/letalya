@@ -84,6 +84,7 @@ export function App() {
   const [draft, setDraft] = useState<DraftState>(() => createInitialDraft(loadHistory()));
   const [intimateDraft, setIntimateDraft] = useState<IntimateDraftState>({
     options: {
+      pace: 'slow',
       boldness: 2,
       angle: 'buildup',
       timing: 'tonight',

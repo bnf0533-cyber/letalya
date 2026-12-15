@@ -23,6 +23,7 @@ import {
   type IntimateBoldness,
   type IntimateLength,
   type IntimateOptions,
+  type IntimatePace,
   type IntimateTiming,
   type LocationStatus,
   type MessageSource,
@@ -66,6 +67,32 @@ interface IntimateViewProps {
   onToggleLike: () => void;
   onOpenSettings: () => void;
 }
+
+const PACE_MODES: Array<{
+  id: IntimatePace;
+  emoji: string;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: 'quick',
+    emoji: '⚡',
+    label: 'קצר וקולע',
+    desc: 'רגע מהיר, סוחף וממוקד — כשאין הרבה זמן אבל יש המון רצון',
+  },
+  {
+    id: 'slow',
+    emoji: '🕯️',
+    label: 'ארוך ומפנק',
+    desc: 'בלי למהר — בנייה איטית, קרבה, פינוק ומשחק מקדים',
+  },
+  {
+    id: 'spontaneous',
+    emoji: '💫',
+    label: 'זריז וספונטני',
+    desc: 'כשבוער לי לרגע קרוב ואני רק צריך שתזרמי איתי — בחום ובהערכה',
+  },
+];
 
 const BOLDNESS_LEVELS: Array<{
   level: IntimateBoldness;
@@ -251,6 +278,9 @@ export const IntimateView: React.FC<IntimateViewProps> = ({
     return set;
   }, [history]);
 
+  const activePaceInfo =
+    PACE_MODES.find((p) => p.id === options.pace) || PACE_MODES[1];
+
   const activeBoldnessInfo =
     BOLDNESS_LEVELS.find((b) => b.level === options.boldness) || BOLDNESS_LEVELS[1];
 
@@ -297,6 +327,41 @@ export const IntimateView: React.FC<IntimateViewProps> = ({
             </button>
           )}
         </div>
+      </section>
+
+      {/* 0. Pace / Encounter Mode Selector */}
+      <section aria-label="סוג המפגש" className="glass-card rounded-2xl p-3.5 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-[#E8C9A0]">סוג המפגש</span>
+          <span className="text-[11px] text-[#E7A5AE] font-medium">
+            {activePaceInfo.emoji} {activePaceInfo.label}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {PACE_MODES.map((modeItem) => {
+            const active = options.pace === modeItem.id;
+            return (
+              <button
+                key={modeItem.id}
+                type="button"
+                onClick={() => updateOption('pace', modeItem.id)}
+                className={`rounded-xl py-2.5 px-2 text-center transition-all duration-200 active:scale-95 border ${
+                  active
+                    ? 'wine-gradient border-[#E2B48C]/45 text-[#FFF8F2] shadow-[0_6px_18px_-6px_rgba(142,31,55,0.85)]'
+                    : 'bg-white/[0.03] border-white/[0.07] text-[#BEB3AB] hover:text-[#F5EFEA]'
+                }`}
+              >
+                <div className="text-base leading-none mb-1">{modeItem.emoji}</div>
+                <div className="text-xs font-semibold leading-tight">{modeItem.label}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-[11px] text-[#9A8F88] leading-snug px-0.5">
+          {activePaceInfo.desc}
+        </p>
       </section>
 
       {/* 1. Boldness / Heat Level Selector */}

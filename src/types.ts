@@ -100,7 +100,10 @@ export function getSmartDefaultLocation(now = new Date()): LocationStatus {
   return 'none';
 }
 
+export type IntimatePace = 'quick' | 'slow' | 'spontaneous';
+
 export interface IntimateOptions {
+  pace: IntimatePace;
   boldness: IntimateBoldness;
   angle: IntimateAngle;
   timing: IntimateTiming;
