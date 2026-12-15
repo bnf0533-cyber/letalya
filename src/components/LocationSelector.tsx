@@ -84,6 +84,21 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => onChange('none')}
+          className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition-all duration-200 active:scale-95 border ${
+            location === 'none'
+              ? 'bg-[#8E2336]/85 border-[#E2B48C]/45 text-[#FFF8F2] shadow-[0_6px_14px_-6px_rgba(142,31,55,0.85)]'
+              : 'bg-[#17131B]/80 border-white/[0.08] text-[#BEB3AB] hover:border-white/[0.18] hover:text-[#F5EFEA]'
+          }`}
+        >
+          <span aria-hidden="true" className="text-xs leading-none">
+            ✨
+          </span>
+          <span>חופשי</span>
+        </button>
       </div>
     </section>
   );

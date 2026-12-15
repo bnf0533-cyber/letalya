@@ -192,6 +192,7 @@ const LOCATION_PROMPT_MAP: Record<Exclude<LocationStatus, 'none'>, string> = {
   'at-base': 'הבעל כרגע נמצא בבסיס (באמצע היום, שולח לה הודעה משם).',
   'leaving-base': 'הבעל עוד מעט יוצא מהבסיס לכיוון הבית (סוף יום, כבר מחכה לראות אותה).',
   'heading-home': 'הבעל כרגע בדרך הביתה מהבסיס אליה (עוד מעט נכנס הביתה).',
+  'at-home': 'הבעל כרגע בבית (לא בבסיס — רגוע בבית או ממש באותו בית איתה).',
 };
 
 export function buildUserPrompt(

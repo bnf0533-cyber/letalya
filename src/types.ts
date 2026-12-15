@@ -48,7 +48,8 @@ export type LocationStatus =
   | 'to-base'
   | 'at-base'
   | 'leaving-base'
-  | 'heading-home';
+  | 'heading-home'
+  | 'at-home';
 
 export interface LocationOption {
   id: Exclude<LocationStatus, 'none'>;
@@ -62,11 +63,12 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   { id: 'at-base', label: 'בבסיס', emoji: '📍', hoursHint: '09:30–17:30' },
   { id: 'leaving-base', label: 'עוד מעט יוצא מהבסיס', emoji: '⏳', hoursHint: '17:30–18:30' },
   { id: 'heading-home', label: 'בדרך הביתה', emoji: '🏠', hoursHint: '18:30–19:45' },
+  { id: 'at-home', label: 'בבית', emoji: '🛋️', hoursHint: 'בערב / סופ״ש' },
 ];
 
 /**
  * Smart default location based on Israel time (Sun–Thu, base hours 09:30–18:30).
- * Returns 'none' outside base/commute hours or on Fri/Shabbat.
+ * Returns 'at-home' outside base/commute hours or on Fri/Shabbat.
  */
 export function getSmartDefaultLocation(now = new Date()): LocationStatus {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -81,8 +83,7 @@ export function getSmartDefaultLocation(now = new Date()): LocationStatus {
   const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
 
-  // Never auto-select base location on Friday or Shabbat
-  if (weekday === 'Fri' || weekday === 'Sat') return 'none';
+  if (weekday === 'Fri' || weekday === 'Sat') return 'at-home';
 
   const totalMinutes = hour * 60 + minute;
   if (totalMinutes >= 7 * 60 + 30 && totalMinutes < 9 * 60 + 30) {
@@ -97,7 +98,7 @@ export function getSmartDefaultLocation(now = new Date()): LocationStatus {
   if (totalMinutes >= 18 * 60 + 30 && totalMinutes <= 19 * 60 + 45) {
     return 'heading-home';
   }
-  return 'none';
+  return 'at-home';
 }
 
 export type IntimatePace = 'quick' | 'slow' | 'spontaneous';
