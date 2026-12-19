@@ -13,10 +13,12 @@ export type MessageSource = 'ai' | 'fallback' | 'edited';
 
 export type GeminiModelChoice =
   | 'auto'
-  | 'gemini-4-carbon'
-  | 'gemini-4-neon'
+  | 'gemini-helium'
   | 'gemini-4-hydrogen'
-  | 'gemini-3.8-flash';
+  | 'gemini-3.8-flash'
+  | 'gemini-3.5-flash-lite'
+  | 'gemini-4-neon'
+  | 'gemini-4-carbon';
 
 export type FallbackReason =
   | 'no-key'
@@ -170,14 +172,32 @@ export const MODEL_OPTIONS: ModelOption[] = [
   {
     id: 'auto',
     label: 'אוטומטי — הכי חזק שזמין למפתח שלך',
-    description: 'סורק אוטומטית את המפתח מול גוגל ובוחר את המודל החזק ביותר שפתוח אצלך',
+    description: 'סורק אוטומטית את המפתח מול גוגל ובוחר את המודל החזק ביותר שפתוח אצלך (כולל Gemini Helium)',
     tier: 'מומלץ',
   },
   {
-    id: 'gemini-4-carbon',
-    label: 'Gemini 4 Carbon',
-    description: 'המודל החזק והעמוק ביותר של גוגל',
-    tier: 'API בתשלום',
+    id: 'gemini-helium',
+    label: 'Gemini Helium',
+    description: 'המודל החדש ביותר של גוגל (דצמ׳ 2026) — מהיר, חכם וחסכוני במיוחד',
+    tier: 'חדש! חינמי + בתשלום',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    description: 'מודל Gemini 4 חזק שזמין גם בחינמי',
+    tier: 'חינמי + בתשלום',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    description: 'מהיר ואמין עם מכסה נדיבה',
+    tier: 'חינמי + בתשלום',
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite',
+    description: 'המהיר והקליל ביותר — מעולה למכסה חינמית גבוהה',
+    tier: 'חינמי + בתשלום',
   },
   {
     id: 'gemini-4-neon',
@@ -186,16 +206,10 @@ export const MODEL_OPTIONS: ModelOption[] = [
     tier: 'API בתשלום',
   },
   {
-    id: 'gemini-4-hydrogen',
-    label: 'Gemini 4 Hydrogen',
-    description: 'מודל Gemini 4 החזק ביותר שזמין גם בחינמי',
-    tier: 'חינמי + בתשלום',
-  },
-  {
-    id: 'gemini-3.8-flash',
-    label: 'Gemini 3.8 Flash',
-    description: 'מהיר וחסכוני עם מכסה נדיבה',
-    tier: 'חינמי + בתשלום',
+    id: 'gemini-4-carbon',
+    label: 'Gemini 4 Carbon',
+    description: 'המודל החזק והעמוק ביותר של גוגל',
+    tier: 'API בתשלום',
   },
 ];
 
@@ -227,17 +241,16 @@ export function formatModelDisplayName(modelId?: string): string {
 
   const clean = modelId.replace(/^models\//, '');
   const map: Record<string, string> = {
+    'gemini-helium': 'Gemini Helium',
     'gemini-4-carbon': 'Gemini 4 Carbon',
     'gemini-4-neon': 'Gemini 4 Neon',
-    'gemini-4-argon': 'Gemini 4 Argon',
     'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
     'gemini-3.8-flash': 'Gemini 3.8 Flash',
     'gemini-3.6-flash': 'Gemini 3.6 Flash',
+    'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
     'gemini-3.1-pro-preview': 'Gemini 3.1 Pro',
     'gemini-3-pro-preview': 'Gemini 3 Pro',
     'gemini-3-flash-preview': 'Gemini 3 Flash',
-    'gemini-2.5-pro': 'Gemini 2.5 Pro',
-    'gemini-2.5-flash': 'Gemini 2.5 Flash',
   };
   return map[clean] || clean;
 }

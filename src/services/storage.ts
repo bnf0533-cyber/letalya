@@ -5,7 +5,7 @@ const KEYS = {
   HISTORY: 'letalya_history_v1',
   DRAFT: 'letalya_draft_v1',
   CACHE: 'letalya_gen_cache_v1',
-  DETECTED_MODEL: 'letalya_detected_model_v1',
+  DETECTED_MODEL: 'letalya_detected_model_v2',
   LIKED_EXAMPLES: 'letalya_liked_examples_v1',
   RECENT_NOTES: 'letalya_recent_notes_v1',
 } as const;
