@@ -15,8 +15,6 @@ export const STATIC_GEMINI_STRONG = [
   'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
-  'gemini-4-neon',
-  'gemini-4-carbon',
 ];
 
 const STATIC_OPENROUTER_FREE = [
@@ -65,12 +63,12 @@ async function fetchWithTimeout(
   }
 }
 
-// ---------- 1. Google Gemini ----------
+// ---------- 1. Google Gemini (Free Tier Only) ----------
 
 function scoreGeminiModel(id: string): number {
   const name = id.toLowerCase();
   if (
-    /embed|tts|image|imagen|veo|audio|live|transcribe|robotics|computer|aqa|bison|gecko|learnlm|decision|omni|gemma|vision|nano|titanium|argon/i.test(
+    /embed|tts|image|imagen|veo|audio|live|transcribe|robotics|computer|aqa|bison|gecko|learnlm|decision|omni|gemma|vision|nano|titanium|argon|carbon|neon|-pro/i.test(
       name
     )
   ) {
@@ -78,20 +76,15 @@ function scoreGeminiModel(id: string): number {
   }
   if (!name.startsWith('gemini-')) return -1;
 
-  // Prioritize strongest models available on BOTH Free & Paid API tiers first!
-  // (Paid-only models like carbon/neon return 429 limit:0 on Free Tier keys)
   if (name === 'gemini-helium' || name.startsWith('gemini-helium-')) return 1100;
   if (name.includes('gemini-4-hydrogen')) return 1000;
   if (name.includes('gemini-3.8-flash') && !name.includes('lite')) return 960;
   if (name.includes('gemini-3.6-flash') && !name.includes('lite')) return 930;
   if (name.includes('gemini-3.5-flash-lite')) return 880;
   if (name.includes('gemini-3-flash') && !name.includes('lite')) return 860;
-  if (name.includes('gemini-4-neon')) return 750;
-  if (name.includes('gemini-4-carbon')) return 740;
-  if (name.includes('gemini-3.1-pro')) return 720;
   if (name.includes('flash-lite')) return 500;
   if (name.includes('flash')) return 450;
-  return 100;
+  return -1;
 }
 
 export async function discoverGeminiModels(apiKey: string): Promise<{

@@ -215,19 +215,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     id: 'gemini-3.5-flash-lite',
     label: 'Gemini 3.5 Flash-Lite',
     description: 'המהיר והקליל ביותר — מעולה למכסה חינמית גבוהה',
-    tier: 'חינמי + בתשלום',
-  },
-  {
-    id: 'gemini-4-neon',
-    label: 'Gemini 4 Neon',
-    description: 'חזק מאוד ומהיר במיוחד לכתיבה איכותית',
-    tier: 'API בתשלום',
-  },
-  {
-    id: 'gemini-4-carbon',
-    label: 'Gemini 4 Carbon',
-    description: 'המודל החזק והעמוק ביותר של גוגל',
-    tier: 'API בתשלום',
+    tier: 'חינמי',
   },
 ];
 
