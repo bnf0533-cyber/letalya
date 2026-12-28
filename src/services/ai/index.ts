@@ -8,6 +8,7 @@ import {
   type LocationStatus,
   type MessageMode,
   type MessageSource,
+  type ModelAttemptError,
   type SentMessage,
   type UserSettings,
   type VibeType,
@@ -51,6 +52,7 @@ export interface GenerationResult {
   modelUsed?: string;
   fallbackReason: FallbackReason;
   errorDetail?: string;
+  providerErrors?: ModelAttemptError[];
   fromCache?: boolean;
 }
 
@@ -241,9 +243,96 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     ? buildIntimateUserPrompt(intimateOptions, personalNote, recentHistory, timeContext.label, location)
     : buildUserPrompt(mode, vibe, personalNote, recentHistory, timeContext.label, location);
 
+  const classifyAttemptError = (
+    provider: 'Gemini' | 'OpenRouter' | 'Groq',
+    model: string,
+    status: number | undefined,
+    rawMessage: string
+  ): ModelAttemptError => {
+    const cleanRaw = (rawMessage || (status ? `HTTP ${status}` : 'Unknown error')).trim();
+    const isAuth =
+      status === 401 ||
+      status === 403 ||
+      (status === 400 && /api[_ ]?key|invalid.*key|expired|unauthorized|permission/i.test(cleanRaw)) ||
+      /api[_ ]?key.*invalid|api key expired|invalid api key|incorrect api key/i.test(cleanRaw);
+
+    if (isAuth) {
+      return {
+        provider,
+        model,
+        status,
+        category: 'auth',
+        summaryHe: `🔑 מפתח ${provider} לא תקין או פג תוקף — צריך להחליף בהגדרות`,
+        rawError: cleanRaw,
+      };
+    }
+
+    if (status === 429) {
+      const isPaidOnly = /limit:\s*0/i.test(cleanRaw);
+      return {
+        provider,
+        model,
+        status,
+        category: 'quota',
+        summaryHe: isPaidOnly
+          ? '🔒 מודל בתשלום בלבד (limit: 0 בחינמי)'
+          : '⏳ נגמרה המכסה הזמנית (Rate Limit 429)',
+        rawError: cleanRaw,
+      };
+    }
+
+    if (status === 404) {
+      return {
+        provider,
+        model,
+        status,
+        category: 'not-found',
+        summaryHe: '🚫 המודל לא זמין או הוסר (404)',
+        rawError: cleanRaw,
+      };
+    }
+
+    if (/abort|timeout|timed out/i.test(cleanRaw)) {
+      return {
+        provider,
+        model,
+        status,
+        category: 'timeout',
+        summaryHe: '⏱️ המודל לא ענה בזמן (Timeout)',
+        rawError: cleanRaw,
+      };
+    }
+
+    if (/failed to fetch|network|load failed/i.test(cleanRaw)) {
+      return {
+        provider,
+        model,
+        status,
+        category: 'network',
+        summaryHe: '📡 שגיאת רשת / חיבור לשרת',
+        rawError: cleanRaw,
+      };
+    }
+
+    return {
+      provider,
+      model,
+      status,
+      category: 'other',
+      summaryHe: status ? `⚠️ שגיאת שרת (HTTP ${status})` : '⚠️ המודל החזיר תשובה ריקה / לא תקינה',
+      rawError: cleanRaw,
+    };
+  };
+
   let sawQuotaLimit = false;
   let lastError = '';
   let attemptedAnyModel = false;
+  const attemptErrors: ModelAttemptError[] = [];
+
+  const recordError = (err: ModelAttemptError) => {
+    attemptErrors.push(err);
+    lastError = `${err.model}: ${err.summaryHe}`;
+  };
 
   const runWaterfallPass = async (): Promise<GenerationResult | null> => {
     // Stage 1: Gemini
@@ -260,9 +349,11 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
       if (candidates.length === 0) {
         onProgress?.('בודק מודלים זמינים ב-Gemini...', 'Gemini');
-        const { models: discovered } = await discoverGeminiModels(geminiKey);
+        const { models: discovered, error: discoverErr } = await discoverGeminiModels(geminiKey);
         if (discovered.length > 0) {
           candidates = Array.from(new Set([...candidates, ...discovered]));
+        } else if (discoverErr && /api[_ ]?key|invalid|expired|401|403/i.test(discoverErr)) {
+          recordError(classifyAttemptError('Gemini', 'Gemini API', 401, discoverErr));
         }
       }
 
@@ -289,13 +380,25 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           if (text) {
             if (modelChoice === 'auto') saveDetectedModel(geminiKey, modelId);
             setCachedGeneration(cacheKey, text, modelId);
-            return { text, source: 'ai', modelUsed: modelId, fallbackReason: null };
+            return {
+              text,
+              source: 'ai',
+              modelUsed: modelId,
+              fallbackReason: null,
+              providerErrors: attemptErrors.length > 0 ? [...attemptErrors] : undefined,
+            };
           }
-          if (errorMessage) lastError = errorMessage;
+          const errObj = classifyAttemptError(
+            'Gemini',
+            label,
+            status,
+            errorMessage || `HTTP ${status} (תשובה ריקה)`
+          );
+          recordError(errObj);
+
           if (status === 429) {
             const isPaidOnlyLimitZero = Boolean(errorMessage && /limit:\s*0/i.test(errorMessage));
             if (isPaidOnlyLimitZero) {
-              // Model is paid-only (limit: 0 on Free Tier) — skip for 24h immediately
               setCooldown(coolKey, 86_400_000);
             } else {
               sawQuotaLimit = true;
@@ -307,11 +410,12 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
             setCooldown(coolKey, 300_000);
             continue;
           }
-          if (status === 401 || (status === 400 && errorMessage && /api key/i.test(errorMessage))) {
-            lastError = 'מפתח Gemini לא תקין';
+          if (errObj.category === 'auth') {
             break;
           }
-        } catch {
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Network/Timeout error';
+          recordError(classifyAttemptError('Gemini', label, undefined, msg));
           continue;
         }
       }
@@ -337,9 +441,22 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           );
           if (text) {
             setCachedGeneration(cacheKey, text, tagged);
-            return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+            return {
+              text,
+              source: 'ai',
+              modelUsed: tagged,
+              fallbackReason: null,
+              providerErrors: attemptErrors.length > 0 ? [...attemptErrors] : undefined,
+            };
           }
-          if (errorMessage) lastError = errorMessage;
+          const errObj = classifyAttemptError(
+            'OpenRouter',
+            label,
+            status,
+            errorMessage || `HTTP ${status} (תשובה ריקה)`
+          );
+          recordError(errObj);
+
           if (status === 429) {
             sawQuotaLimit = true;
             setCooldown(tagged, 45_000);
@@ -349,11 +466,12 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
             setCooldown(tagged, 300_000);
             continue;
           }
-          if (status === 401 || status === 403) {
-            lastError = 'מפתח OpenRouter לא תקין';
+          if (errObj.category === 'auth') {
             break;
           }
-        } catch {
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Network/Timeout error';
+          recordError(classifyAttemptError('OpenRouter', label, undefined, msg));
           continue;
         }
       }
@@ -379,9 +497,22 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
           );
           if (text) {
             setCachedGeneration(cacheKey, text, tagged);
-            return { text, source: 'ai', modelUsed: tagged, fallbackReason: null };
+            return {
+              text,
+              source: 'ai',
+              modelUsed: tagged,
+              fallbackReason: null,
+              providerErrors: attemptErrors.length > 0 ? [...attemptErrors] : undefined,
+            };
           }
-          if (errorMessage) lastError = errorMessage;
+          const errObj = classifyAttemptError(
+            'Groq',
+            label,
+            status,
+            errorMessage || `HTTP ${status} (תשובה ריקה)`
+          );
+          recordError(errObj);
+
           if (status === 429) {
             sawQuotaLimit = true;
             setCooldown(tagged, 45_000);
@@ -391,11 +522,12 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
             setCooldown(tagged, 300_000);
             continue;
           }
-          if (status === 401 || status === 403) {
-            lastError = 'מפתח Groq לא תקין';
+          if (errObj.category === 'auth') {
             break;
           }
-        } catch {
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Network/Timeout error';
+          recordError(classifyAttemptError('Groq', label, undefined, msg));
           continue;
         }
       }
@@ -416,5 +548,6 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     source: 'fallback',
     fallbackReason: sawQuotaLimit ? 'quota' : 'error',
     errorDetail: lastError || undefined,
+    providerErrors: attemptErrors.length > 0 ? attemptErrors : undefined,
   };
 }

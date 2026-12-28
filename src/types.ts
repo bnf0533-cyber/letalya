@@ -27,6 +27,23 @@ export type FallbackReason =
   | 'error'
   | null;
 
+export type ErrorCategory =
+  | 'auth'
+  | 'quota'
+  | 'timeout'
+  | 'not-found'
+  | 'network'
+  | 'other';
+
+export interface ModelAttemptError {
+  provider: 'Gemini' | 'OpenRouter' | 'Groq';
+  model: string;
+  status?: number;
+  category: ErrorCategory;
+  summaryHe: string;
+  rawError: string;
+}
+
 export type IntimateBoldness = 1 | 2 | 3;
 
 export type IntimateAngle =
@@ -144,6 +161,7 @@ export interface DraftState {
   modelUsed?: string;
   fallbackReason: FallbackReason;
   errorDetail?: string;
+  providerErrors?: ModelAttemptError[];
   updatedAt: number;
 }
 

@@ -192,6 +192,7 @@ export function App() {
         modelUsed: result.modelUsed,
         fallbackReason: result.fallbackReason,
         errorDetail: result.errorDetail,
+        providerErrors: result.providerErrors,
         updatedAt: Date.now(),
       }));
       setNeedsGeneration(false);
@@ -244,6 +245,7 @@ export function App() {
         modelUsed: cached.modelUsed,
         fallbackReason: null,
         errorDetail: undefined,
+        providerErrors: undefined,
         updatedAt: Date.now(),
       }));
       setNeedsGeneration(false);
@@ -427,6 +429,7 @@ export function App() {
         modelUsed: result.modelUsed,
         fallbackReason: result.fallbackReason,
         errorDetail: result.errorDetail,
+        providerErrors: result.providerErrors,
       }));
       setIntimateNeedsGen(false);
       setIsGenerating(false);
@@ -657,6 +660,7 @@ export function App() {
             modelUsed={draft.modelUsed}
             fallbackReason={draft.fallbackReason}
             errorDetail={draft.errorDetail}
+            providerErrors={draft.providerErrors}
             needsGeneration={needsGeneration}
             isGenerating={isGenerating}
             expectedModelLabel={getExpectedNextModelLabel(settings)}

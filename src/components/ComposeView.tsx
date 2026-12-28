@@ -21,8 +21,10 @@ import {
   type LocationStatus,
   type MessageMode,
   type MessageSource,
+  type ModelAttemptError,
   type VibeType,
 } from '../types';
+import { ErrorDiagnosticsBanner } from './ErrorDiagnosticsBanner';
 import { LocationSelector } from './LocationSelector';
 
 interface ComposeViewProps {
@@ -37,6 +39,7 @@ interface ComposeViewProps {
   modelUsed?: string;
   fallbackReason: FallbackReason;
   errorDetail?: string;
+  providerErrors?: ModelAttemptError[];
   needsGeneration: boolean;
   isGenerating: boolean;
   expectedModelLabel: string;
@@ -175,6 +178,7 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
   modelUsed,
   fallbackReason,
   errorDetail,
+  providerErrors,
   needsGeneration,
   isGenerating,
   expectedModelLabel,
@@ -515,18 +519,14 @@ export const ComposeView: React.FC<ComposeViewProps> = ({
           </div>
         </div>
 
-        {/* Optional API Error Diagnostic */}
-        {errorDetail && !isGenerating && (
-          <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-[11px] text-rose-200/90 flex items-center justify-between gap-2">
-            <span>{errorDetail}</span>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="shrink-0 underline text-rose-200 hover:text-white"
-            >
-              בדוק בהגדרות
-            </button>
-          </div>
+        {/* Optional API Error Diagnostic (per-model breakdown + raw error) */}
+        {!isGenerating && (
+          <ErrorDiagnosticsBanner
+            errors={providerErrors}
+            fallbackDetail={errorDetail}
+            isTotalFallback={source === 'fallback'}
+            onOpenSettings={onOpenSettings}
+          />
         )}
 
         {/* Message Body / Loading Skeleton */}
