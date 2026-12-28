@@ -20,18 +20,17 @@ export const STATIC_GEMINI_STRONG = [
 ];
 
 const STATIC_OPENROUTER_FREE = [
-  'deepseek/deepseek-chat-v3-0324:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'deepseek/deepseek-r1:free',
-  'qwen/qwen3-235b-a22b:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'z-ai/glm-5.3:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
   'openrouter/free',
 ];
 
 const STATIC_GROQ_MODELS = [
-  'llama-3.3-70b-versatile',
-  'meta-llama/llama-4-maverick-17b-128e-instruct',
-  'moonshotai/kimi-k2-instruct',
-  'meta-llama/llama-4-scout-17b-16e-instruct',
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'moonshotai/kimi-k2-instruct-0905',
 ];
 
 export interface ProviderCallResult {
@@ -190,22 +189,25 @@ function scoreOpenRouterFreeModel(id: string): number {
   const name = id.toLowerCase();
   if (!name.endsWith(':free') && name !== 'openrouter/free') return -1;
   if (
-    /vision|vl-|embed|image|audio|guard|whisper|coder|phi|tiny|mini|nano|[-:](1|2|3|4|7|8|9|12|14)b\b/i.test(
+    /vision|vl-|embed|image|audio|tts|stt|transcribe|voice|guard|whisper|coder|toolcall|decider|decision|phi|tiny|mini|nano|[-:](1|1\.7|2|3|4|7|8|9|12|14)b\b/i.test(
       name
     )
   ) {
     return -1;
   }
 
-  if (name.includes('gemini-2.5-pro') || name.includes('gemini-2.5-flash')) return 1000;
-  if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 980;
-  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 950;
-  if (name.includes('mistral-large') || name.includes('mistral-small')) return 900;
-  if (name.includes('gemma-3-27b')) return 860;
+  if (name.includes('gemma-4-31b')) return 1020;
+  if (name.includes('gemma-4-26b')) return 990;
+  if (name.includes('glm-5')) return 960;
+  if (name.includes('nemotron-3-ultra')) return 930;
+  if (name.includes('deepseek-v3') || name.includes('deepseek-chat')) return 910;
+  if (name.includes('llama-3.3-70b') || name.includes('llama-4-maverick')) return 890;
+  if (name.includes('mistral-large') || name.includes('mistral-small')) return 870;
+  if (name.includes('gemma-4') || name.includes('gemma-3-27b')) return 850;
   if (name.includes('deepseek-r1') && !name.includes('distill')) return 820;
   if (name.includes('qwen3-235b') || name.includes('qwen-2.5-72b')) return 800;
   if (name === 'openrouter/free') return 700;
-  return -1;
+  return 500;
 }
 
 export async function discoverOpenRouterModels(apiKey: string): Promise<string[]> {
@@ -228,7 +230,7 @@ export async function discoverOpenRouterModels(apiKey: string): Promise<string[]
       .map((item) => item.id);
 
     cachedOpenRouterModels = Array.from(
-      new Set([...ranked.slice(0, 6), 'openrouter/free', ...STATIC_OPENROUTER_FREE])
+      new Set([...ranked.slice(0, 6), ...STATIC_OPENROUTER_FREE])
     );
     return cachedOpenRouterModels;
   } catch {
@@ -257,7 +259,7 @@ export async function callOpenRouterModel(
         { role: 'system', content: systemInstruction },
         { role: 'user', content: userPrompt },
       ],
-      max_tokens: mode === 'letter' ? 750 : 250,
+      max_tokens: mode === 'letter' ? 2048 : 1024,
       temperature: 0.7,
     }),
   });
@@ -282,13 +284,15 @@ export async function callOpenRouterModel(
 
 function scoreGroqModel(id: string): number {
   const name = id.toLowerCase();
-  if (/whisper|tts|guard|embed|distil|playai|orpheus|compound|qwen|8b|9b/i.test(name)) {
+  if (/whisper|tts|guard|safety|embed|distil|playai|orpheus|compound|8b|9b/i.test(name)) {
     return -1;
   }
 
-  if (name.includes('llama-3.3-70b')) return 1000;
-  if (name.includes('llama-4-maverick')) return 960;
-  if (name.includes('kimi-k2')) return 920;
+  if (name.includes('gpt-oss-120b')) return 1050;
+  if (name.includes('gpt-oss-20b')) return 980;
+  if (name.includes('kimi-k2')) return 940;
+  if (name.includes('llama-3.3-70b')) return 920;
+  if (name.includes('llama-4-maverick')) return 900;
   if (name.includes('llama-4-scout')) return 860;
   if (name.includes('deepseek')) return 840;
   return -1;
@@ -339,7 +343,7 @@ export async function callGroqModel(
         { role: 'system', content: systemInstruction },
         { role: 'user', content: userPrompt },
       ],
-      max_tokens: mode === 'letter' ? 750 : 250,
+      max_tokens: mode === 'letter' ? 2048 : 1024,
       temperature: 0.65,
     }),
   });

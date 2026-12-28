@@ -237,6 +237,9 @@ export function formatModelDisplayName(modelId?: string): string {
   if (modelId.startsWith('openrouter:')) {
     const slug = modelId.replace('openrouter:', '').replace(/:free$/, '');
     const short = slug.split('/').pop() || slug;
+    if (/gemma-4/i.test(short)) return `OpenRouter • Gemma 4`;
+    if (/glm-5/i.test(short)) return `OpenRouter • GLM 5`;
+    if (/nemotron/i.test(short)) return `OpenRouter • Nemotron`;
     if (/deepseek/i.test(short)) return `OpenRouter • DeepSeek`;
     if (/qwen/i.test(short)) return `OpenRouter • Qwen`;
     if (/llama/i.test(short)) return `OpenRouter • Llama`;
@@ -249,6 +252,8 @@ export function formatModelDisplayName(modelId?: string): string {
   if (modelId.startsWith('groq:')) {
     const slug = modelId.replace('groq:', '');
     const short = slug.split('/').pop() || slug;
+    if (/gpt-oss-120b/i.test(short)) return `Groq • GPT-OSS 120B`;
+    if (/gpt-oss-20b/i.test(short)) return `Groq • GPT-OSS 20B`;
     if (/kimi/i.test(short)) return `Groq • Kimi K2`;
     if (/qwen/i.test(short)) return `Groq • Qwen`;
     if (/llama-4/i.test(short)) return `Groq • Llama 4`;

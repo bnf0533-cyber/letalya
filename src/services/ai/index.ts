@@ -314,6 +314,17 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
       };
     }
 
+    if (status === 503) {
+      return {
+        provider,
+        model,
+        status,
+        category: 'quota',
+        summaryHe: `🔥 עומס זמני בשרתי ${provider} (HTTP 503) — זמני בלבד`,
+        rawError: cleanRaw,
+      };
+    }
+
     return {
       provider,
       model,
@@ -359,7 +370,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
 
       candidates = Array.from(new Set([...candidates, ...STATIC_GEMINI_STRONG]));
       if (hasSecondaryProviders) {
-        candidates = candidates.filter((m) => !/lite|2\.0-flash/i.test(m));
+        candidates = candidates.filter((m) => !/2\.0-flash/i.test(m));
       }
 
       for (const modelId of candidates.slice(0, 6)) {
