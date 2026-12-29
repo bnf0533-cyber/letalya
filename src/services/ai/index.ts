@@ -435,7 +435,7 @@ export async function generateLoveMessage(options: GenerateOptions): Promise<Gen
     // Stage 2: OpenRouter Free
     if (openRouterKey) {
       const orModels = await discoverOpenRouterModels(openRouterKey);
-      for (const modelId of orModels.slice(0, 3)) {
+      for (const modelId of orModels.slice(0, 4)) {
         const tagged = `openrouter:${modelId}`;
         if (isOnCooldown(tagged)) continue;
 

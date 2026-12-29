@@ -6,8 +6,8 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models
 const OPENROUTER_API_BASE = 'https://openrouter.ai/api/v1';
 const GROQ_API_BASE = 'https://api.groq.com/openai/v1';
 
-const GEMINI_TIMEOUT_MS = 22000;
-const FAST_PROVIDER_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 45000;
+const FAST_PROVIDER_TIMEOUT_MS = 30000;
 
 export const STATIC_GEMINI_STRONG = [
   'gemini-helium',
@@ -143,6 +143,14 @@ export async function callGeminiModel(
   mode: MessageMode
 ): Promise<ProviderCallResult> {
   const cleanModel = modelId.replace(/^models\//, '');
+  const supportsThinkingLevel = /^gemini-(helium|4-|3(\.|-))/i.test(cleanModel);
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: mode === 'letter' ? 8192 : 2048,
+  };
+  if (supportsThinkingLevel) {
+    generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+  }
+
   const url = `${GEMINI_API_BASE}/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetchWithTimeout(
     url,
@@ -152,9 +160,7 @@ export async function callGeminiModel(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          maxOutputTokens: mode === 'letter' ? 8192 : 2048,
-        },
+        generationConfig,
       }),
     },
     GEMINI_TIMEOUT_MS
